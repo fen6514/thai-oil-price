@@ -178,7 +178,7 @@ def main():
     if "--send" in sys.argv:
         mc.send("🐷 คลิปความรู้การเงินวันนี้พร้อมแล้ว")
         return
-    mc.OUT.mkdir(exist_ok=True)
+    mc.WORK.mkdir(parents=True, exist_ok=True)
     data = write_script()
     print(f"topic: {data['title']}")
     for s in data["scenes"]:
