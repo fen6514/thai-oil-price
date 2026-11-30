@@ -1,9 +1,9 @@
 """
 Daily "money fact" TikTok clip: หมูออม explains one simple finance fact or tip.
 
-An AI writes a new, easy Thai script every day - free GitHub Models (GPT-4.1) by default,
-or Claude if a FACT_CLAUDE_API_KEY secret is ever added (topic, 4-6 scenes with an
-emoji, a big headline, a speech-bubble line and what หมูออม says). The picture,
+Each day's script (topic, 4-6 scenes with an emoji, a big headline, a speech-bubble
+line and what หมูออม says) comes from the checked list in data/money_facts.json (free).
+Optional, paid: if a FACT_CLAUDE_API_KEY secret is added, Claude writes a new one daily. The picture,
 voice and animation reuse make_clip.py. Topics already used are remembered in
 finance-report/data/fact_history.json so they don't repeat.
 
@@ -90,13 +90,18 @@ def past_topics():
         return []
 
 
-GITHUB_MODELS_URL = "https://models.github.ai/inference/chat/completions"
-GITHUB_MODELS = ["openai/gpt-4.1", "openai/gpt-4o", "openai/gpt-4o-mini"]  # tried in order
-JSON_SHAPE = """
+FACTS = HERE / "data" / "money_facts.json"
 
-Reply with ONLY a JSON object of exactly this shape (no other text):
-{"title": "...", "scenes": [{"emoji": "...", "headline": "...", "bubble": "...", "speech": "..."}],
- "caption": "...", "hashtags": ["#...", "#..."]}"""
+
+def next_fact():
+    """Free: the next fact from money_facts.json that wasn't used recently (loops when all are used)."""
+    facts = json.loads(FACTS.read_text(encoding="utf-8"))
+    recent = [h["title"] for h in past_topics()][-(len(facts) - 1):] if len(facts) > 1 else []
+    for fact in facts:
+        if fact["title"] not in recent and valid(fact):
+            print(f"fact from the list: {fact['title']} ({len(facts)} facts in the list)")
+            return fact
+    sys.exit("no usable fact in money_facts.json")
 
 
 def valid(data):
@@ -109,56 +114,17 @@ def valid(data):
         return False
 
 
-def write_script_free(ask):
-    """Free: GitHub Models, using the workflow's own GITHUB_TOKEN (needs 'models: read')."""
-    import os
-    import urllib.error
-    import urllib.request
-    token = os.environ.get("GITHUB_TOKEN", "").strip()
-    if not token:
-        sys.exit("GITHUB_TOKEN is missing - the workflow must pass it")
-    for model in GITHUB_MODELS:
-        body = {"model": model, "temperature": 0.9, "response_format": {"type": "json_object"},
-                "messages": [{"role": "system", "content": SYSTEM + JSON_SHAPE},
-                             {"role": "user", "content": ask}]}
-        req = urllib.request.Request(GITHUB_MODELS_URL, data=json.dumps(body).encode("utf-8"),
-                                     method="POST",
-                                     headers={"Authorization": f"Bearer {token}",
-                                              "Content-Type": "application/json",
-                                              "Accept": "application/vnd.github+json",
-                                              "X-GitHub-Api-Version": "2022-11-28"})
-        raw = ""
-        try:
-            with urllib.request.urlopen(req, timeout=120) as r:
-                raw = r.read().decode("utf-8", "replace")
-            content = json.loads(raw)["choices"][0]["message"]["content"] or ""
-            raw = content
-            # tolerate ```json fences or a sentence around the JSON
-            start, end = content.find("{"), content.rfind("}")
-            data = json.loads(content[start:end + 1])
-        except urllib.error.HTTPError as e:
-            print(f"{model}: HTTP {e.code} {e.read().decode('utf-8', 'replace')[:300]}", file=sys.stderr)
-            continue
-        except Exception as e:
-            print(f"{model}: {e} | reply starts: {raw[:300]!r}", file=sys.stderr)
-            continue
-        if valid(data):
-            print(f"script written by {model} (GitHub Models, free)")
-            return data
-        print(f"{model}: answer had the wrong shape - trying the next model", file=sys.stderr)
-    sys.exit("GitHub Models could not write a script today")
-
-
 def write_script():
-    """Today's script: Claude if a FACT_CLAUDE_API_KEY secret exists, otherwise free GitHub Models."""
+    """Today's script: free fact list by default; Claude writes a new one only if a
+    FACT_CLAUDE_API_KEY secret is ever added (paid)."""
     import os
+    if not os.environ.get("ANTHROPIC_API_KEY", "").strip():
+        return next_fact()
     used = [h["title"] for h in past_topics()][-90:]
     today = datetime.now(mc.sf.BKK).strftime("%Y-%m-%d")
     ask = (f"Today is {today}. Write today's clip.\n"
            "Topics already used (pick something clearly different):\n"
            + ("\n".join(f"- {t}" for t in used) if used else "- (none yet)"))
-    if not os.environ.get("ANTHROPIC_API_KEY", "").strip():
-        return write_script_free(ask)
     try:
         import anthropic
     except ImportError:
