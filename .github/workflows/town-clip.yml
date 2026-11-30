@@ -1,5 +1,8 @@
 name: TikTok 3D town clip
 
+# 3 stages: record the voice -> 10 computers each film part of the 3D town at the same time
+# -> put the parts together with the pop-up words and sound.
+
 on:
   workflow_dispatch:
     inputs:
@@ -11,14 +14,68 @@ on:
 permissions:
   contents: write   # to put the clip on the "town-clips" branch
 
-concurrency:
-  group: repo-push
-  cancel-in-progress: false
+env:
+  PARTS: 10
+  BLENDER_URL: https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz
 
 jobs:
-  clip:
+  voice:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install --quiet --upgrade pillow matplotlib edge-tts gTTS
+      - name: Record the voice
+        run: python finance-report/town_clip.py voice
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice
+          path: |
+            finance-report/town-out/voice.wav
+            finance-report/town-out/timeline.json
+          retention-days: 1
+
+  film:
+    needs: voice
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: voice
+          path: finance-report/town-out
+      - name: Install Blender (free 3D program)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libxext6 libx11-6 libgl1 libsm6 libegl1 > /dev/null
+          curl -sSfL -o blender.tar.xz "$BLENDER_URL"
+          tar -xf blender.tar.xz && mv blender-4.2.3-linux-x64 blender-app && rm blender.tar.xz
+      - name: Film part ${{ matrix.part }} of the 3D town
+        run: |
+          ./blender-app/blender -b --factory-startup -noaudio -P finance-report/town_scene.py -- finance-report/town-out --part ${{ matrix.part }} --parts $PARTS | grep -v "^Fra:" | grep -v "^Saved:" || true
+          ls finance-report/town-out/render | wc -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.part }}
+          path: finance-report/town-out/render
+          retention-days: 1
+
+  finish:
+    needs: film
+    runs-on: ubuntu-latest
+    concurrency:
+      group: repo-push
+      cancel-in-progress: false
     env:
       FINANCE_LINE_TOKEN: ${{ secrets.FINANCE_LINE_TOKEN }}
       LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
@@ -27,22 +84,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install video tools, fonts and Blender (free 3D program)
+      - name: Install tools and fonts
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-thai-tlwg libraqm0 libfribidi0 libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libxext6 libx11-6 libgl1 libsm6 libegl1 > /dev/null
+          sudo apt-get install -y -qq ffmpeg fonts-thai-tlwg libraqm0 libfribidi0 > /dev/null
           mkdir -p finance-report/fonts
           for f in Kanit-SemiBold Kanit-Regular; do
             curl -sSfL -o "finance-report/fonts/$f.ttf" "https://github.com/google/fonts/raw/main/ofl/kanit/$f.ttf" || echo "could not download $f"
           done
-          pip install --quiet --upgrade pillow matplotlib edge-tts gTTS
-          curl -sSfL -o blender.tar.xz https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz
-          tar -xf blender.tar.xz && mv blender-4.2.3-linux-x64 blender-app && rm blender.tar.xz
-          ./blender-app/blender --version | head -1
-      - name: Record the voice
-        run: python finance-report/town_clip.py voice
-      - name: Build the 3D town and film it (takes a while)
-        run: ./blender-app/blender -b --factory-startup -noaudio -P finance-report/town_scene.py -- finance-report/town-out | grep -v "^Fra:" || true
+          pip install --quiet --upgrade pillow matplotlib
+      - uses: actions/download-artifact@v4
+        with:
+          name: voice
+          path: finance-report/town-out
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          merge-multiple: true
+          path: finance-report/town-out/render
       - name: Add the pop-up words and sound
         run: python finance-report/town_clip.py video
       - name: Keep a copy on the run page (download from "Artifacts")
