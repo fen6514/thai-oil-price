@@ -1,0 +1,73 @@
+name: TikTok 3D town clip
+
+on:
+  workflow_dispatch:
+    inputs:
+      send:
+        description: "Send the finished clip to my LINE"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # to put the clip on the "town-clips" branch
+
+concurrency:
+  group: repo-push
+  cancel-in-progress: false
+
+jobs:
+  clip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      FINANCE_LINE_TOKEN: ${{ secrets.FINANCE_LINE_TOKEN }}
+      LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install video tools, fonts and Blender (free 3D program)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-thai-tlwg libraqm0 libfribidi0 libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libxext6 libx11-6 libgl1 libsm6 libegl1 > /dev/null
+          mkdir -p finance-report/fonts
+          for f in Kanit-SemiBold Kanit-Regular; do
+            curl -sSfL -o "finance-report/fonts/$f.ttf" "https://github.com/google/fonts/raw/main/ofl/kanit/$f.ttf" || echo "could not download $f"
+          done
+          pip install --quiet --upgrade pillow matplotlib edge-tts gTTS
+          curl -sSfL -o blender.tar.xz https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz
+          tar -xf blender.tar.xz && mv blender-4.2.3-linux-x64 blender-app && rm blender.tar.xz
+          ./blender-app/blender --version | head -1
+      - name: Record the voice
+        run: python finance-report/town_clip.py voice
+      - name: Build the 3D town and film it (takes a while)
+        run: ./blender-app/blender -b --factory-startup -noaudio -P finance-report/town_scene.py -- finance-report/town-out | grep -v "^Fra:" || true
+      - name: Add the pop-up words and sound
+        run: python finance-report/town_clip.py video
+      - name: Keep a copy on the run page (download from "Artifacts")
+        uses: actions/upload-artifact@v4
+        with:
+          name: town-clip
+          path: |
+            finance-report/town-out/clip.mp4
+            finance-report/town-out/frames.jpg
+          retention-days: 7
+      - name: Put the clip on the "town-clips" branch
+        run: |
+          cd finance-report/town-out
+          VIDEO=$(python -c "import json;print(json.load(open('meta.json'))['video'])")
+          COVER=$(python -c "import json;print(json.load(open('meta.json'))['cover'])")
+          mkdir publish && cp clip.mp4 "publish/$VIDEO" && cp cover.jpg "publish/$COVER"
+          cp clip.mp4 publish/latest.mp4 && cp caption.txt publish/caption.txt && cp frames.jpg publish/frames.jpg
+          cd publish
+          git init -q -b town-clips
+          git config user.name "tiktok-clip-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -q -m "3D town clip"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" town-clips
+      - name: Send the clip to my LINE
+        if: ${{ inputs.send }}
+        run: |
+          sleep 15
+          python finance-report/town_clip.py --send
