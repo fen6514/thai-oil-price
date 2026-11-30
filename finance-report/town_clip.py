@@ -157,6 +157,7 @@ def video():
     if not frames:
         sys.exit("no rendered frames found - did Blender fail?")
     print(f"{len(frames)} frames rendered")
+    mc.WORK.mkdir(parents=True, exist_ok=True)
     clip = mc.OUT / "clip.mp4"
     enc = subprocess.Popen(
         ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1080x1920",
