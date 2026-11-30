@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write   # to put the clip on the "fact-clips" branch and save used topics
+  models: read      # free GitHub Models AI writes the script
 
 concurrency:
   group: repo-push
@@ -21,7 +22,8 @@ jobs:
   clip:
     runs-on: ubuntu-latest
     env:
-      ANTHROPIC_API_KEY: ${{ secrets.FACT_CLAUDE_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.FACT_CLAUDE_API_KEY }}   # optional; empty = use free GitHub Models
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       FINANCE_LINE_TOKEN: ${{ secrets.FINANCE_LINE_TOKEN }}
       LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
     steps:
@@ -38,7 +40,7 @@ jobs:
             curl -sSfL -o "finance-report/fonts/$f.ttf" "https://github.com/google/fonts/raw/main/ofl/kanit/$f.ttf" || echo "could not download $f"
           done
           pip install --quiet --upgrade pillow matplotlib edge-tts gTTS anthropic
-      - name: Write today's fact with Claude and make the clip
+      - name: Write today's fact with AI and make the clip
         run: python finance-report/make_fact_clip.py
       - name: Keep a copy on the run page (download from "Artifacts")
         uses: actions/upload-artifact@v4
