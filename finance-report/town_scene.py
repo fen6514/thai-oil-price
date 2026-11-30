@@ -115,9 +115,9 @@ ROOFS = [(184, 72, 60), (70, 92, 146), (96, 64, 52), (62, 124, 92), (150, 60, 11
 CARS = [(230, 70, 70), (60, 130, 230), (250, 200, 60), (250, 250, 250), (90, 190, 120)]
 
 box("grass", (400, 400, 0.2), (0, 40, -0.1), (110, 190, 90))
-box("sidewalk", (3.2, 360, 0.15), (0, 40, 0.075), (205, 205, 212))
+box("sidewalk", (3.2, 360, 0.15), (0, 40, 0.075), (172, 172, 182))
 box("road", (8, 360, 0.04), (5.6, 40, 0.02), (72, 74, 84))
-box("sidewalk2", (2.8, 360, 0.15), (11, 40, 0.075), (205, 205, 212))
+box("sidewalk2", (2.8, 360, 0.15), (11, 40, 0.075), (172, 172, 182))
 for y in range(-140, 220, 5):
     box(f"dash{y}", (0.18, 2.2, 0.02), (5.6, y, 0.05), (245, 245, 245))
 
@@ -146,14 +146,14 @@ for k in range(-10, 26):
     tree(-3.4, y + 3.75)
     if k % 2 == 0:
         tree(13.8, y)
-for y in range(-120, 200, 12):
-    cyl(f"pole{y}", 0.07, 3.6, (1.35, y, 1.8), (120, 124, 134))
-    box(f"lamp{y}", (0.55, 0.3, 0.16), (1.15, y, 3.6), (255, 240, 200), emit=1.0)
+for y in range(-120, 200, 12):   # lamps on the grass side, so they never pass in front of the camera
+    cyl(f"pole{y}", 0.07, 3.6, (-2.0, y, 1.8), (120, 124, 134))
+    box(f"lamp{y}", (0.55, 0.3, 0.16), (-1.8, y, 3.6), (255, 240, 200), emit=1.0)
 for y in range(-110, 200, 23):
-    cyl(f"hydrant{y}", 0.15, 0.6, (1.2, y + 6, 0.45), (220, 40, 40))
-    cyl(f"hcap{y}", 0.18, 0.08, (1.2, y + 6, 0.78), (220, 40, 40))
+    cyl(f"hydrant{y}", 0.15, 0.6, (-1.3, y + 6, 0.45), (220, 40, 40))
+    cyl(f"hcap{y}", 0.18, 0.08, (-1.3, y + 6, 0.78), (220, 40, 40))
 for k, y in enumerate(range(-100, 200, 17)):
-    x = 3.4 if k % 2 else 7.8
+    x = 4.4 if k % 2 else 7.8
     col = CARS[k % len(CARS)]
     box(f"car{y}", (2.0, 4.0, 0.8), (x, y, 0.7), col)
     box(f"cab{y}", (1.7, 2.2, 0.7), (x, y + 0.2, 1.45), (150, 200, 235))
@@ -230,7 +230,7 @@ def pig_scale(t):
     for te, kind in CHANGES:
         if t < te:
             break
-        target = s + 0.25 if kind == "coin" else 0.5
+        target = s + 0.25 if kind == "coin" else 0.6
         s = s + (target - s) * ease_back((t - te) / 0.35)
     return s
 
@@ -259,7 +259,8 @@ for f in range(1, N + 1):
     holding = BOBA is not None and t >= BOBA
     for side, leg, arm in zip((-1, 1), legs, arms):
         leg.rotation_euler = (side * 0.5 * math.sin(ph), 0, 0)
-        arm.rotation_euler = ((-1.2 if holding else -side * 0.45 * math.sin(ph)), 0, 0)
+        hold = holding and side == 1   # right arm holds the cup out to the side
+        arm.rotation_euler = ((-0.4, -0.6, 0) if hold else (-side * 0.45 * math.sin(ph), 0, 0))
         leg.keyframe_insert("rotation_euler", frame=f)
         arm.keyframe_insert("rotation_euler", frame=f)
     for c, tc in coin_objs:
@@ -270,7 +271,7 @@ for f in range(1, N + 1):
         for k in ("rotation_euler", "location", "scale"):
             c.keyframe_insert(k, frame=f)
     if cup is not None:
-        hand = (0, y - 0.55 * s, 0.15 + 1.05 * s)
+        hand = (0.62 * s + 0.2, y - 0.3 * s, 0.15 + 0.75 * s)   # held at its side, so the face stays visible
         stand = (-2.4, pig_y(BOBA), 1.18)
         if t < BOBA:
             p = stand
