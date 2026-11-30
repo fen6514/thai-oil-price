@@ -1,7 +1,8 @@
 """
 Daily "money fact" TikTok clip: หมูออม explains one simple finance fact or tip.
 
-Claude (AI) writes a new, easy Thai script every day (topic, 4-6 scenes with an
+An AI writes a new, easy Thai script every day - free GitHub Models (GPT-4.1) by default,
+or Claude if a FACT_CLAUDE_API_KEY secret is ever added (topic, 4-6 scenes with an
 emoji, a big headline, a speech-bubble line and what หมูออม says). The picture,
 voice and animation reuse make_clip.py. Topics already used are remembered in
 finance-report/data/fact_history.json so they don't repeat.
@@ -89,17 +90,74 @@ def past_topics():
         return []
 
 
-def write_script():
-    """Ask Claude for today's script. Exits with a clear message if it can't."""
+GITHUB_MODELS_URL = "https://models.github.ai/inference/chat/completions"
+GITHUB_MODELS = ["openai/gpt-4.1", "openai/gpt-4o", "openai/gpt-4o-mini"]  # tried in order
+JSON_SHAPE = """
+
+Reply with ONLY a JSON object of exactly this shape (no other text):
+{"title": "...", "scenes": [{"emoji": "...", "headline": "...", "bubble": "...", "speech": "..."}],
+ "caption": "...", "hashtags": ["#...", "#..."]}"""
+
+
+def valid(data):
     try:
-        import anthropic
-    except ImportError:
-        sys.exit("anthropic package not installed")
+        return (isinstance(data["title"], str) and 3 <= len(data["scenes"]) <= 7
+                and all(all(isinstance(s[k], str) and s[k].strip()
+                            for k in ("emoji", "headline", "bubble", "speech")) for s in data["scenes"])
+                and isinstance(data["caption"], str) and isinstance(data["hashtags"], list))
+    except (KeyError, TypeError):
+        return False
+
+
+def write_script_free(ask):
+    """Free: GitHub Models, using the workflow's own GITHUB_TOKEN (needs 'models: read')."""
+    import os
+    import urllib.error
+    import urllib.request
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if not token:
+        sys.exit("GITHUB_TOKEN is missing - the workflow must pass it")
+    for model in GITHUB_MODELS:
+        body = {"model": model, "temperature": 0.9, "response_format": {"type": "json_object"},
+                "messages": [{"role": "system", "content": SYSTEM + JSON_SHAPE},
+                             {"role": "user", "content": ask}]}
+        req = urllib.request.Request(GITHUB_MODELS_URL, data=json.dumps(body).encode("utf-8"),
+                                     method="POST",
+                                     headers={"Authorization": f"Bearer {token}",
+                                              "Content-Type": "application/json",
+                                              "Accept": "application/vnd.github+json",
+                                              "X-GitHub-Api-Version": "2022-11-28"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                reply = json.loads(r.read().decode("utf-8"))
+            data = json.loads(reply["choices"][0]["message"]["content"])
+        except urllib.error.HTTPError as e:
+            print(f"{model}: HTTP {e.code} {e.read().decode('utf-8', 'replace')[:300]}", file=sys.stderr)
+            continue
+        except Exception as e:
+            print(f"{model}: {e}", file=sys.stderr)
+            continue
+        if valid(data):
+            print(f"script written by {model} (GitHub Models, free)")
+            return data
+        print(f"{model}: answer had the wrong shape - trying the next model", file=sys.stderr)
+    sys.exit("GitHub Models could not write a script today")
+
+
+def write_script():
+    """Today's script: Claude if a FACT_CLAUDE_API_KEY secret exists, otherwise free GitHub Models."""
+    import os
     used = [h["title"] for h in past_topics()][-90:]
     today = datetime.now(mc.sf.BKK).strftime("%Y-%m-%d")
     ask = (f"Today is {today}. Write today's clip.\n"
            "Topics already used (pick something clearly different):\n"
            + ("\n".join(f"- {t}" for t in used) if used else "- (none yet)"))
+    if not os.environ.get("ANTHROPIC_API_KEY", "").strip():
+        return write_script_free(ask)
+    try:
+        import anthropic
+    except ImportError:
+        sys.exit("anthropic package not installed")
     client = anthropic.Anthropic(max_retries=3)
     try:
         response = client.beta.messages.create(
