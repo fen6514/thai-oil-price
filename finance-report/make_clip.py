@@ -64,6 +64,7 @@ CHART_BOTTOM = 1230  # charts / big text stay above the piggy + bubble area
 PIG_X, PIG_Y = 30, 1330
 HEADER = "THAI FINANCE DAILY"   # small gold line at the top (the facts clip changes it)
 EMOJI_FONT = "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"
+FRAME_HOOK = None   # optional function(info) -> whole frame; the money-fact clip uses it to animate everything
 
 
 # ---------- fonts ----------
@@ -589,16 +590,26 @@ def build_clip(scenes):
          "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
          "-shortest", "-movflags", "+faststart", str(clip)], stdin=subprocess.PIPE)
     done_samples, done_frames = 0, 0
+    total = len(audio) / SR
+    scene_start, current = 0.0, None
     for n, ((scene, caption, speech), snd) in enumerate(zip(steps, parts)):
-        base = base_frame(scene, caption, (n + 1) / len(steps))
+        if scene is not current:
+            scene_start, current = done_frames / FPS, scene
+        index = next(i for i, s in enumerate(scenes) if s is scene)
+        base = None if FRAME_HOOK else base_frame(scene, caption, (n + 1) / len(steps))
         done_samples += len(snd)
         n_frames = round(done_samples / SR * FPS) - done_frames   # keeps picture and sound in step
         levels = mouth_levels(snd, n_frames)
         for k, level in enumerate(levels):
             t = (done_frames + k) / FPS
             blink = (t % 3.2) < 0.15
-            bob = int(round(8 * math.sin(t * 2 * math.pi / 1.6)))
-            img = with_pig(base, level, blink, bob)
+            if FRAME_HOOK:
+                img = FRAME_HOOK({"scene": scene, "caption": caption, "t": t, "ts": t - scene_start,
+                                  "total": total, "mouth": level, "blink": blink,
+                                  "index": index, "count": len(scenes)})
+            else:
+                bob = int(round(8 * math.sin(t * 2 * math.pi / 1.6)))
+                img = with_pig(base, level, blink, bob)
             if k == len(levels) // 3:
                 img.save(WORK / f"f{n:02d}.png")  # one still per sentence for the preview sheet
             enc.stdin.write(img.tobytes())
