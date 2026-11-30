@@ -127,15 +127,20 @@ def write_script_free(ask):
                                               "Content-Type": "application/json",
                                               "Accept": "application/vnd.github+json",
                                               "X-GitHub-Api-Version": "2022-11-28"})
+        raw = ""
         try:
             with urllib.request.urlopen(req, timeout=120) as r:
-                reply = json.loads(r.read().decode("utf-8"))
-            data = json.loads(reply["choices"][0]["message"]["content"])
+                raw = r.read().decode("utf-8", "replace")
+            content = json.loads(raw)["choices"][0]["message"]["content"] or ""
+            raw = content
+            # tolerate ```json fences or a sentence around the JSON
+            start, end = content.find("{"), content.rfind("}")
+            data = json.loads(content[start:end + 1])
         except urllib.error.HTTPError as e:
             print(f"{model}: HTTP {e.code} {e.read().decode('utf-8', 'replace')[:300]}", file=sys.stderr)
             continue
         except Exception as e:
-            print(f"{model}: {e}", file=sys.stderr)
+            print(f"{model}: {e} | reply starts: {raw[:300]!r}", file=sys.stderr)
             continue
         if valid(data):
             print(f"script written by {model} (GitHub Models, free)")
