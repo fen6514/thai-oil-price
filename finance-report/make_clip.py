@@ -62,6 +62,8 @@ LEFT = 64            # left margin
 TEXT_RIGHT = 900     # keep text clear of TikTok's buttons on the right
 CHART_BOTTOM = 1230  # charts / big text stay above the piggy + bubble area
 PIG_X, PIG_Y = 30, 1330
+HEADER = "THAI FINANCE DAILY"   # small gold line at the top (the facts clip changes it)
+EMOJI_FONT = "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"
 
 
 # ---------- fonts ----------
@@ -206,6 +208,25 @@ def background():
 _bg = []
 
 
+def emoji_picture(ch, size):
+    """A big colour emoji as an RGBA picture, or None if it can't be drawn."""
+    from PIL import Image, ImageDraw, ImageFont, features
+    try:
+        engine = ImageFont.Layout.RAQM if features.check_feature("raqm") else ImageFont.Layout.BASIC
+        f = ImageFont.truetype(EMOJI_FONT, 109, layout_engine=engine)  # colour emoji only come in size 109
+        im = Image.new("RGBA", (400, 220), (0, 0, 0, 0))
+        ImageDraw.Draw(im).text((200, 110), ch, font=f, embedded_color=True, anchor="mm")
+        box = im.getbbox()
+        if not box:
+            return None
+        im = im.crop(box)
+        scale = size / max(im.size)
+        return im.resize((int(im.width * scale), int(im.height * scale)), Image.LANCZOS)
+    except Exception as e:
+        print(f"emoji '{ch}' skipped: {e}", file=sys.stderr)
+        return None
+
+
 def base_frame(scene, caption, progress):
     """Everything except the piggy: header, title, chart or big text, speech bubble."""
     from PIL import Image, ImageDraw
@@ -215,9 +236,15 @@ def base_frame(scene, caption, progress):
     d = ImageDraw.Draw(img, "RGBA")
     d.rectangle([0, 0, W, 10], fill=(255, 255, 255, 40))
     d.rectangle([0, 0, int(W * progress), 10], fill=GOLD)
-    d.text((LEFT, 120), "THAI FINANCE DAILY", font=font(34), fill=GOLD)
+    d.text((LEFT, 120), HEADER, font=font(34), fill=GOLD)
     d.text((LEFT, 168), sf.thai_today(), font=font(36, bold=False), fill=MUTED)
     y = draw_lines(d, wrap(d, scene["title"], font(72), TEXT_RIGHT - LEFT), font(72), LEFT, 250, WHITE)
+
+    if scene.get("emoji"):
+        em = emoji_picture(scene["emoji"], 300)
+        if em:
+            img.paste(em, ((W - em.width) // 2, y + 70), em)
+            y += 70 + em.height + 20
 
     pic = scene.get("picture")
     if pic and Path(pic).exists():
@@ -234,7 +261,7 @@ def base_frame(scene, caption, progress):
         main, small = big
         f = font(64)
         lines = wrap(d, main, f, TEXT_RIGHT - LEFT)[:6]
-        y0 = max(y + 80, 700 - len(lines) * f.size * 1.3 / 2)
+        y0 = max(y + (40 if scene.get("emoji") else 80), 700 - len(lines) * f.size * 1.3 / 2)
         y1 = draw_lines(d, lines, f, LEFT, y0, WHITE, gap=1.32)
         if small:
             draw_lines(d, wrap(d, small, font(40, False), TEXT_RIGHT - LEFT), font(40, False),
@@ -601,13 +628,13 @@ def caption_text():
 
 
 # ---------- send to Fen's LINE ----------
-def send():
+def send(label="🎬 คลิป TikTok วันนี้พร้อมแล้ว"):
     meta = json.loads((OUT / "meta.json").read_text(encoding="utf-8"))
     repo = os.environ.get("GITHUB_REPOSITORY", sf.REPO)
     base = f"https://raw.githubusercontent.com/{repo}/{CLIP_BRANCH}/"
     video, cover = base + meta["video"], base + meta["cover"]
     msgs = [{"type": "video", "originalContentUrl": video, "previewImageUrl": cover},
-            {"type": "text", "text": "🎬 คลิป TikTok วันนี้พร้อมแล้ว\n"
+            {"type": "text", "text": f"{label}\n"
                                      "กดค้างที่คลิป > บันทึก แล้วโพสต์ใน TikTok\n"
                                      "(อย่าลืมเปิดป้าย \"AI-generated content\")\n"
                                      f"ถ้าเล่นไม่ได้ ดาวน์โหลดที่นี่: {video}\n\n"
