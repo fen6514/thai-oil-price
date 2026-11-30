@@ -1,0 +1,79 @@
+name: TikTok money-fact clip
+
+on:
+  schedule:
+    - cron: "7 5 * * *"   # 12:07 Bangkok time
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: "Make the clip only (don't send it to LINE, don't save the topic)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # to put the clip on the "fact-clips" branch and save used topics
+
+concurrency:
+  group: repo-push
+  cancel-in-progress: false
+
+jobs:
+  clip:
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.FACT_CLAUDE_API_KEY }}
+      FINANCE_LINE_TOKEN: ${{ secrets.FINANCE_LINE_TOKEN }}
+      LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install video tools, fonts and libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-thai-tlwg fonts-noto-color-emoji libraqm0 libfribidi0 > /dev/null
+          mkdir -p finance-report/fonts
+          for f in Kanit-SemiBold Kanit-Regular; do
+            curl -sSfL -o "finance-report/fonts/$f.ttf" "https://github.com/google/fonts/raw/main/ofl/kanit/$f.ttf" || echo "could not download $f"
+          done
+          pip install --quiet --upgrade pillow matplotlib edge-tts gTTS anthropic
+      - name: Write today's fact with Claude and make the clip
+        run: python finance-report/make_fact_clip.py
+      - name: Keep a copy on the run page (download from "Artifacts")
+        uses: actions/upload-artifact@v4
+        with:
+          name: fact-clip
+          path: |
+            finance-report/fact-out/clip.mp4
+            finance-report/fact-out/caption.txt
+            finance-report/fact-out/script.json
+          retention-days: 7
+      - name: Put the clip on the "fact-clips" branch (only the latest clip is kept)
+        run: |
+          cd finance-report/fact-out
+          VIDEO=$(python -c "import json;print(json.load(open('meta.json'))['video'])")
+          COVER=$(python -c "import json;print(json.load(open('meta.json'))['cover'])")
+          mkdir publish && cp clip.mp4 "publish/$VIDEO" && cp cover.jpg "publish/$COVER"
+          cp clip.mp4 publish/latest.mp4 && cp caption.txt publish/caption.txt
+          cp frames.jpg publish/frames.jpg && cp script.json publish/script.json
+          cd publish
+          git init -q -b fact-clips
+          git config user.name "tiktok-clip-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -q -m "Today's money-fact clip"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fact-clips
+      - name: Remember today's topic (so it isn't repeated)
+        if: ${{ !inputs.preview }}
+        run: |
+          git config user.name "tiktok-clip-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add finance-report/data/fact_history.json
+          git diff --cached --quiet || git commit -m "Money-fact topic used"
+          git pull --rebase --quiet
+          git push
+      - name: Send the clip to my LINE
+        if: ${{ !inputs.preview }}
+        run: |
+          sleep 15
+          python finance-report/make_fact_clip.py --send
