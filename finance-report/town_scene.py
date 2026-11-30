@@ -37,6 +37,7 @@ _mats = {}
 
 
 def mat(rgb, emit=0.0):
+    emit = 0.0   # glowing objects made rendering ~25 s per frame on GitHub's computers - colours only
     key = (rgb, emit)
     if key not in _mats:
         m = bpy.data.materials.new(f"m{len(_mats)}")
@@ -300,12 +301,15 @@ scene.world = world
 
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
-scene.cycles.samples = 16
+scene.cycles.samples = 8
 scene.cycles.use_adaptive_sampling = True
 scene.cycles.use_denoising = True
-scene.cycles.max_bounces = 3
-scene.cycles.diffuse_bounces = 2
-scene.cycles.glossy_bounces = 1
+scene.cycles.denoising_prefilter = "FAST"
+scene.cycles.max_bounces = 2
+scene.cycles.diffuse_bounces = 1
+scene.cycles.glossy_bounces = 0
+scene.cycles.caustics_reflective = False
+scene.cycles.caustics_refractive = False
 scene.cycles.transmission_bounces = 0
 scene.cycles.volume_bounces = 0
 scene.render.use_persistent_data = True
@@ -313,13 +317,22 @@ scene.view_settings.view_transform = "Standard"
 scene.render.resolution_x, scene.render.resolution_y = 720, 1280
 scene.render.resolution_percentage = 100
 scene.render.fps = FPS
-scene.frame_start, scene.frame_end = 1, N
+# several GitHub computers share the work: "--part 3 --parts 10" renders the 4th tenth
+args = sys.argv[sys.argv.index("--") + 1:]
+part = int(args[args.index("--part") + 1]) if "--part" in args else 0
+parts = int(args[args.index("--parts") + 1]) if "--parts" in args else 1
+per = math.ceil(N / parts)
+first, last = 1 + part * per, min(N, (part + 1) * per)
+scene.frame_start, scene.frame_end = first, last
 scene.render.image_settings.file_format = "PNG"
 scene.render.image_settings.color_mode = "RGB"
 (OUT / "render").mkdir(parents=True, exist_ok=True)
 scene.render.filepath = str(OUT / "render" / "f")
 
-print(f"rendering {N} frames ({TL['duration']:.1f} s), {len(bpy.data.objects)} objects")
+print(f"clip has {N} frames ({TL['duration']:.1f} s); this part renders {first}-{last}; "
+      f"{len(bpy.data.objects)} objects")
 start = time.time()
-bpy.ops.render.render(animation=True)
-print(f"render done in {(time.time() - start) / 60:.1f} min ({(time.time() - start) / N:.2f} s per frame)")
+if first <= last:
+    bpy.ops.render.render(animation=True)
+done = max(1, last - first + 1)
+print(f"render done in {(time.time() - start) / 60:.1f} min ({(time.time() - start) / done:.2f} s per frame)")
