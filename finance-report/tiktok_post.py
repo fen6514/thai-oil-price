@@ -1,0 +1,246 @@
+"""Post MooOom clips to TikTok with the official Content Posting API.
+
+Runs only inside GitHub Actions. The client secret comes from a GitHub Secret
+(env TIKTOK_SECRET) and is never printed. Tokens are kept in an ENCRYPTED file
+(AES-GCM, key made from the client secret) on the "tiktok-store" branch, so the
+public repo never contains a readable token.
+
+  python tiktok_post.py connect --mode sandbox --code <one-time code>
+  python tiktok_post.py post    --mode sandbox --clip money-fact --privacy SELF_ONLY
+"""
+import argparse
+import hashlib
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+# Client keys are public IDs (also used on the connect web page).
+CLIENT_KEYS = {"sandbox": "sbaw0hp41nhzsf501r", "live": "awti05xhd1gs1zw2"}
+REDIRECT_URI = "https://fen6514.github.io/thai-oil-price/callback.html"
+API = "https://open.tiktokapis.com"
+REPO_RAW = "https://raw.githubusercontent.com/fen6514/thai-oil-price"
+CLIPS = {"money-fact": "fact-clips", "news": "clips", "3d-town": "town-clips"}
+STORE = Path(os.environ.get("TIKTOK_STORE", "tt-store"))
+MAX_SINGLE = 64 * 1024 * 1024
+CHUNK = 10 * 1024 * 1024
+
+
+def secret() -> str:
+    s = os.environ.get("TIKTOK_SECRET", "").strip()
+    if not s:
+        sys.exit("The client secret is missing. Add it in GitHub → Settings → Secrets and variables → Actions "
+                 "(TIKTOK_SANDBOX_SECRET for the test version, TIKTOK_CLIENT_SECRET for the live version).")
+    return s
+
+
+def mask(value: str) -> None:
+    """Tell GitHub Actions never to show this value in the log."""
+    if value and os.environ.get("GITHUB_ACTIONS"):
+        print(f"::add-mask::{value}", flush=True)
+
+
+# ---------- encrypted token store ----------
+
+def _key() -> bytes:
+    return hashlib.sha256(b"mooOom-tiktok-store:v1:" + secret().encode()).digest()
+
+
+def store_path(mode: str) -> Path:
+    return STORE / f"token-{mode}.bin"
+
+
+def save_tokens(mode: str, tok: dict) -> None:
+    STORE.mkdir(parents=True, exist_ok=True)
+    nonce = os.urandom(12)
+    data = AESGCM(_key()).encrypt(nonce, json.dumps(tok).encode(), mode.encode())
+    store_path(mode).write_bytes(nonce + data)
+
+
+def load_tokens(mode: str) -> dict:
+    p = store_path(mode)
+    if not p.exists():
+        sys.exit(f"No saved TikTok login for '{mode}'. Sign in first at "
+                 "https://fen6514.github.io/thai-oil-price/connect.html and run the 'TikTok connect' workflow.")
+    raw = p.read_bytes()
+    try:
+        tok = json.loads(AESGCM(_key()).decrypt(raw[:12], raw[12:], mode.encode()))
+    except Exception:
+        sys.exit("Could not unlock the saved login (was the client secret changed?). Please connect again.")
+    mask(tok.get("access_token", ""))
+    mask(tok.get("refresh_token", ""))
+    return tok
+
+
+# ---------- HTTP helpers ----------
+
+def http(method: str, url: str, body=None, headers=None, raw: bytes | None = None):
+    headers = dict(headers or {})
+    data = raw
+    if body is not None:
+        if headers.get("Content-Type", "").startswith("application/x-www-form-urlencoded"):
+            data = urllib.parse.urlencode(body).encode()
+        else:
+            data = json.dumps(body).encode()
+            headers.setdefault("Content-Type", "application/json; charset=UTF-8")
+    req = urllib.request.Request(url, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            text = r.read().decode("utf-8", "replace")
+            status = r.status
+    except urllib.error.HTTPError as e:
+        text = e.read().decode("utf-8", "replace")
+        status = e.code
+    try:
+        return status, json.loads(text) if text else {}
+    except json.JSONDecodeError:
+        return status, {"raw": text[:500]}
+
+
+def token_request(mode: str, fields: dict) -> dict:
+    body = {"client_key": CLIENT_KEYS[mode], "client_secret": secret(), **fields}
+    status, res = http("POST", f"{API}/v2/oauth/token/", body,
+                       {"Content-Type": "application/x-www-form-urlencoded", "Cache-Control": "no-cache"})
+    if "access_token" not in res:
+        sys.exit(f"TikTok refused the login (HTTP {status}): "
+                 f"{res.get('error', '')} {res.get('error_description', '')}".strip())
+    mask(res["access_token"])
+    mask(res.get("refresh_token", ""))
+    now = int(time.time())
+    return {
+        "access_token": res["access_token"],
+        "refresh_token": res.get("refresh_token", ""),
+        "access_expires": now + int(res.get("expires_in", 0)),
+        "refresh_expires": now + int(res.get("refresh_expires_in", 0)),
+        "scope": res.get("scope", ""),
+        "open_id": res.get("open_id", ""),
+    }
+
+
+def api(token: str, path: str, body: dict | None = None) -> dict:
+    status, res = http("POST", f"{API}{path}", body if body is not None else {},
+                       {"Authorization": f"Bearer {token}"})
+    err = res.get("error", {})
+    if status != 200 or err.get("code") not in (None, "ok"):
+        sys.exit(f"TikTok API error on {path} (HTTP {status}): {err.get('code')} – {err.get('message')}")
+    return res.get("data", {})
+
+
+# ---------- commands ----------
+
+def connect(mode: str, code: str) -> None:
+    code = urllib.parse.unquote(code.strip())
+    mask(code)
+    tok = token_request(mode, {"code": code, "grant_type": "authorization_code", "redirect_uri": REDIRECT_URI})
+    save_tokens(mode, tok)
+    days = (tok["refresh_expires"] - int(time.time())) // 86400
+    print(f"✅ Connected ({mode}). Allowed: {tok['scope']}. Login stays valid for about {days} days "
+          "and renews itself every time the poster runs.")
+
+
+def refresh(mode: str) -> dict:
+    tok = load_tokens(mode)
+    new = token_request(mode, {"grant_type": "refresh_token", "refresh_token": tok["refresh_token"]})
+    if not new["refresh_token"]:
+        new["refresh_token"] = tok["refresh_token"]
+        new["refresh_expires"] = tok["refresh_expires"]
+    save_tokens(mode, new)
+    return new
+
+
+def download(branch: str, name: str) -> bytes:
+    url = f"{REPO_RAW}/{branch}/{name}?nocache={int(time.time())}"
+    with urllib.request.urlopen(url, timeout=120) as r:
+        return r.read()
+
+
+def post(mode: str, clip: str, privacy: str) -> None:
+    branch = CLIPS[clip]
+    video = download(branch, "latest.mp4")
+    caption = download(branch, "caption.txt").decode("utf-8").strip()
+    size = len(video)
+    print(f"🎬 Clip: {clip} ({size / 1e6:.1f} MB) from branch '{branch}'")
+
+    tok = refresh(mode)
+    token = tok["access_token"]
+
+    info = api(token, "/v2/post/publish/creator_info/query/")
+    options = info.get("privacy_level_options", [])
+    print(f"👤 Posting as the connected account. Allowed privacy: {', '.join(options)}; "
+          f"max length {info.get('max_video_post_duration_sec')} s")
+    if privacy not in options:
+        sys.exit(f"Privacy '{privacy}' is not allowed for this account/app right now "
+                 f"(allowed: {', '.join(options)}). Unapproved apps can only post SELF_ONLY.")
+
+    if size <= MAX_SINGLE:
+        chunk_size, count = size, 1
+    else:
+        chunk_size, count = CHUNK, size // CHUNK
+
+    body = {
+        "post_info": {
+            "title": caption[:2200],
+            "privacy_level": privacy,
+            "disable_comment": bool(info.get("comment_disabled", False)),
+            "disable_duet": bool(info.get("duet_disabled", False)),
+            "disable_stitch": bool(info.get("stitch_disabled", False)),
+            "video_cover_timestamp_ms": 1500,
+            "is_aigc": True,
+        },
+        "source_info": {"source": "FILE_UPLOAD", "video_size": size,
+                        "chunk_size": chunk_size, "total_chunk_count": count},
+    }
+    data = api(token, "/v2/post/publish/video/init/", body)
+    publish_id, upload_url = data["publish_id"], data["upload_url"]
+    mask(upload_url)
+
+    for i in range(count):
+        start = i * chunk_size
+        end = size if i == count - 1 else start + chunk_size
+        status, res = http("PUT", upload_url, raw=video[start:end], headers={
+            "Content-Type": "video/mp4",
+            "Content-Length": str(end - start),
+            "Content-Range": f"bytes {start}-{end - 1}/{size}",
+        })
+        if status not in (200, 201, 206):
+            sys.exit(f"Upload failed on part {i + 1}/{count} (HTTP {status}): {res}")
+        print(f"⬆️  Uploaded part {i + 1}/{count}")
+
+    for _ in range(60):
+        time.sleep(10)
+        st = api(token, "/v2/post/publish/status/fetch/", {"publish_id": publish_id})
+        s = st.get("status")
+        print(f"   status: {s}")
+        if s == "PUBLISH_COMPLETE":
+            print(f"✅ Posted to TikTok ({privacy}).")
+            return
+        if s == "FAILED":
+            sys.exit(f"❌ TikTok could not publish the video: {st.get('fail_reason')}")
+    sys.exit("TikTok is still processing after 10 minutes – check the TikTok app.")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("command", choices=["connect", "post"])
+    ap.add_argument("--mode", choices=list(CLIENT_KEYS), default="sandbox")
+    ap.add_argument("--code", default=os.environ.get("TIKTOK_CODE", ""))
+    ap.add_argument("--clip", choices=list(CLIPS), default="money-fact")
+    ap.add_argument("--privacy", default="SELF_ONLY",
+                    choices=["SELF_ONLY", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "PUBLIC_TO_EVERYONE"])
+    a = ap.parse_args()
+    if a.command == "connect":
+        if not a.code:
+            sys.exit("Paste the one-time code from the TikTok connect page.")
+        connect(a.mode, a.code)
+    else:
+        post(a.mode, a.clip, a.privacy)
+
+
+if __name__ == "__main__":
+    main()
