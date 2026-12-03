@@ -1,7 +1,10 @@
 name: TikTok post
 
-# Manual for now. A 3-times-a-week schedule gets added after the test works.
+# Mon/Wed/Fri 18:00 Bangkok: send the latest money-fact clip to my TikTok inbox as a draft
+# (caption comes to my LINE). Can also be run by hand.
 on:
+  schedule:
+    - cron: "0 11 * * 1,3,5"   # 18:00 Bangkok time, Monday, Wednesday, Friday
   workflow_dispatch:
     inputs:
       clip:
@@ -53,11 +56,16 @@ jobs:
           mkdir -p tt-store
           if git fetch -q --depth 1 origin tiktok-store 2>/dev/null; then git archive FETCH_HEAD | tar -x -C tt-store; fi
       - name: Send the clip to TikTok
+        env:   # scheduled runs have no inputs, so these are the schedule's settings
+          HOW: ${{ inputs.how || 'draft' }}
+          MODE: ${{ inputs.mode || 'sandbox' }}
+          CLIP: ${{ inputs.clip || 'money-fact' }}
+          PRIVACY: ${{ inputs.privacy || 'SELF_ONLY' }}
         run: |
-          if [ "${{ inputs.how }}" = "draft" ]; then
-            python finance-report/tiktok_post.py draft --mode ${{ inputs.mode }} --clip ${{ inputs.clip }}
+          if [ "$HOW" = "draft" ]; then
+            python finance-report/tiktok_post.py draft --mode "$MODE" --clip "$CLIP"
           else
-            python finance-report/tiktok_post.py post --mode ${{ inputs.mode }} --clip ${{ inputs.clip }} --privacy ${{ inputs.privacy }}
+            python finance-report/tiktok_post.py post --mode "$MODE" --clip "$CLIP" --privacy "$PRIVACY"
           fi
       - name: Save the renewed encrypted login
         if: always()
