@@ -1,17 +1,17 @@
 name: TikTok post
 
-# Mon/Wed/Fri 18:00 Bangkok: send the latest money-fact clip to my TikTok inbox as a draft
-# (caption comes to my LINE). Can also be run by hand.
+# Mon/Wed/Fri 18:00 Bangkok: send a clip to my TikTok inbox as a draft (caption comes to my LINE).
+# Money fact and 3D town take turns (the 3D clip is filmed at 16:30 on its days). Can also be run by hand.
 on:
   schedule:
     - cron: "0 11 * * 1,3,5"   # 18:00 Bangkok time, Monday, Wednesday, Friday
   workflow_dispatch:
     inputs:
       clip:
-        description: "Which clip (the latest one made)"
+        description: "Which clip (the latest one made). auto = today's turn (money fact / 3D town take turns)"
         type: choice
-        options: [money-fact, news, 3d-town]
-        default: money-fact
+        options: [auto, money-fact, news, 3d-town]
+        default: auto
       how:
         description: "draft = send to my TikTok inbox, I post it myself (works with a public account). direct = post now (test version: private account only)"
         type: choice
@@ -59,7 +59,7 @@ jobs:
         env:   # scheduled runs have no inputs, so these are the schedule's settings
           HOW: ${{ inputs.how || 'draft' }}
           MODE: ${{ inputs.mode || 'sandbox' }}
-          CLIP: ${{ inputs.clip || 'money-fact' }}
+          CLIP: ${{ inputs.clip || 'auto' }}
           PRIVACY: ${{ inputs.privacy || 'SELF_ONLY' }}
         run: |
           if [ "$HOW" = "draft" ]; then
