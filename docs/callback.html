@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>TikTok connected – MooOom Clip Poster</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .card { background: var(--card); border-radius: 16px; padding: 20px; margin: 20px 0;
+          box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+  textarea { width: 100%; font: 15px/1.4 ui-monospace, Consolas, monospace; padding: 10px;
+             border-radius: 10px; border: 1px solid var(--muted); background: var(--bg); color: var(--ink); }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 10px; padding: 12px 20px;
+           font: inherit; font-weight: 600; cursor: pointer; }
+  .bad { color: #c0392b; font-weight: 600; }
+  ol li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="index.html">← MooOom Clip Poster</a></p>
+  <h1 id="title">Almost done…</h1>
+  <div id="ok" hidden>
+    <p class="lead">TikTok said yes. One last step: give this one-time code to the GitHub workflow.</p>
+    <div class="card">
+      <p><strong>Your one-time code</strong> (<span id="mode"></span>) – it expires in a few minutes:</p>
+      <textarea id="code" rows="3" readonly></textarea>
+      <p><button id="copy" type="button">Copy code</button> <span id="copied"></span></p>
+    </div>
+    <ol>
+      <li>Open <a id="wf" href="https://github.com/fen6514/thai-oil-price/actions/workflows/tiktok-connect.yml" target="_blank" rel="noopener">GitHub → Actions → “TikTok connect”</a>.</li>
+      <li>Click <strong>Run workflow</strong>, choose <strong id="mode2"></strong>, paste the code, then click the green <strong>Run workflow</strong> button.</li>
+      <li>Wait for the green tick. Done – you never need to do this again (unless you remove the app in TikTok).</li>
+    </ol>
+  </div>
+  <div id="err" hidden>
+    <p class="bad" id="errtext"></p>
+    <p><a href="connect.html">Try again</a></p>
+  </div>
+</main>
+<script>
+  const p = new URLSearchParams(location.search);
+  const code = p.get("code"), state = p.get("state") || "", error = p.get("error");
+  const saved = sessionStorage.getItem("tiktok_state");
+  const show = (id) => document.getElementById(id).hidden = false;
+  function fail(msg) { document.getElementById("title").textContent = "Not connected";
+                       document.getElementById("errtext").textContent = msg; show("err"); }
+  if (error) {
+    fail("TikTok returned: " + (p.get("error_description") || error));
+  } else if (!code) {
+    fail("No code found. Start from the Connect page.");
+  } else if (!saved || saved !== state) {
+    fail("Security check failed (the sign-in did not start from this browser). Please start again.");
+  } else {
+    sessionStorage.removeItem("tiktok_state");
+    const mode = state.startsWith("live-") ? "live" : "sandbox";
+    document.getElementById("title").textContent = "TikTok connected 🎉";
+    document.getElementById("code").value = code;
+    document.getElementById("mode").textContent = mode === "live" ? "live version" : "test version / sandbox";
+    document.getElementById("mode2").textContent = mode;
+    show("ok");
+    // Hide the code from the address bar.
+    history.replaceState(null, "", location.pathname);
+    document.getElementById("copy").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(code);
+      document.getElementById("copied").textContent = "Copied ✓";
+    });
+  }
+</script>
+</body>
+</html>

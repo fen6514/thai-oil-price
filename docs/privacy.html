@@ -24,7 +24,7 @@
   <p>The tool does not collect data about any other TikTok users, viewers or followers, and it does not use cookies or tracking on this website.</p>
 
   <h2>Where it is stored</h2>
-  <p>Tokens are kept as encrypted secrets in the owner's private GitHub Actions settings. They are never written into public files, logs or this website.</p>
+  <p>Tokens are stored only in encrypted form (AES-256-GCM). The key is derived from the app's client secret, which is kept in the owner's private GitHub Actions secrets. Tokens are never written in readable form into files, logs or this website.</p>
 
   <h2>Sharing</h2>
   <p>Data is not sold, rented or shared with anyone. It is only sent to TikTok, through TikTok's official API, in order to publish the owner's videos.</p>

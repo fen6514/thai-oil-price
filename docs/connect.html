@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect TikTok – MooOom Clip Poster</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .card { background: var(--card); border-radius: 16px; padding: 20px; margin: 20px 0;
+          box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+  label { display: block; margin: 8px 0; cursor: pointer; }
+  button { background: #000; color: #fff; border: 0; border-radius: 10px; padding: 14px 22px;
+           font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; gap: 10px; align-items: center; }
+  button:hover { opacity: .85; }
+  .small { color: var(--muted); font-size: .95rem; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="index.html">← MooOom Clip Poster</a></p>
+  <img class="icon" src="icon.png" alt="MooOom Clip Poster icon">
+  <h1>Connect your TikTok account</h1>
+  <p class="lead">Sign in once so MooOom Clip Poster can publish your own videos to your own TikTok account.</p>
+
+  <div class="card">
+    <p><strong>The tool will be able to:</strong></p>
+    <ul>
+      <li>read your basic profile (name and picture), to show which account is connected</li>
+      <li>upload and publish videos that you choose to post</li>
+    </ul>
+    <p class="small">You can remove access at any time in TikTok: Settings → Security and permissions → Manage app permissions.</p>
+
+    <p><strong>Which version of the app?</strong></p>
+    <label><input type="radio" name="mode" value="sandbox" checked> Test version (sandbox) – posts are private</label>
+    <label><input type="radio" name="mode" value="live"> Live version (after TikTok approves the app)</label>
+    <p><button id="go" type="button">Log in with TikTok</button></p>
+  </div>
+
+  <p class="small"><a href="terms.html">Terms of Service</a> · <a href="privacy.html">Privacy Policy</a></p>
+</main>
+<script>
+  // Client keys are public IDs (the secret never appears on this website).
+  const KEYS = { sandbox: "sbaw0hp41nhzsf501r", live: "awti05xhd1gs1zw2" };
+  const REDIRECT = "https://fen6514.github.io/thai-oil-price/callback.html";
+  const SCOPES = "user.info.basic,video.upload,video.publish";
+
+  document.getElementById("go").addEventListener("click", () => {
+    const mode = document.querySelector("input[name=mode]:checked").value;
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const state = mode + "-" + Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+    sessionStorage.setItem("tiktok_state", state);
+    const url = new URL("https://www.tiktok.com/v2/auth/authorize/");
+    url.searchParams.set("client_key", KEYS[mode]);
+    url.searchParams.set("scope", SCOPES);
+    url.searchParams.set("response_type", "code");
+    url.searchParams.set("redirect_uri", REDIRECT);
+    url.searchParams.set("state", state);
+    location.href = url.toString();
+  });
+</script>
+</body>
+</html>
