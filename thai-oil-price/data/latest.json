@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-02",
-  "updated": "2026-12-02T20:16+07:00",
+  "date": "2026-12-03",
+  "updated": "2026-12-03T08:08+07:00",
   "prices": [
     {
       "brand": "Bangchak",
@@ -29,7 +29,7 @@
     {
       "brand": "Bangchak",
       "product": "Gasohol E85 S EVO",
-      "price": 30.63,
+      "price": 31.38,
       "tomorrow": 31.38
     },
     {
@@ -41,13 +41,13 @@
     {
       "brand": "Bangchak",
       "product": "Gasohol 91 S EVO",
-      "price": 37.07,
+      "price": 37.82,
       "tomorrow": 37.82
     },
     {
       "brand": "Bangchak",
       "product": "Gasohol 95 S EVO",
-      "price": 37.44,
+      "price": 38.19,
       "tomorrow": 38.19
     }
   ]
