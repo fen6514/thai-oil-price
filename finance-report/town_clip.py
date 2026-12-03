@@ -1,6 +1,7 @@
 """
 3D "ในเมืองนี้..." clip: a blocky 3D หมูออม walks through a little town, grows each time
-it picks up a coin, then buys bubble tea and shrinks. Big words pop up one group at a
+it picks up a coin, then passes a shop and either buys a treat and shrinks, or says no and keeps
+growing (a new story from data/town_stories.json each time). Big words pop up one group at a
 time as they are spoken. All our own design; rendered free with Blender on GitHub.
 
 Steps (run by .github/workflows/town-clip.yml):
@@ -31,16 +32,25 @@ FPS = 24
 SR = mc.SR
 LEAD, TAIL = 0.8, 1.2   # seconds of picture before the first word / after the last
 
-# "|" = one pop-up word group.  {tag} = something happens on screen when this group is said.
-STORY = [
-    "ในเมืองนี้|หมูออม|จะตัวโตขึ้น|ทุกครั้ง|ที่เก็บเหรียญ",
-    "{coin}เหรียญแรก|ตัวโตขึ้น|{coin}เหรียญที่สอง|โตขึ้นอีก",
-    "แต่วันนี้|หมูออม|เดินผ่าน|ร้านชานมไข่มุก",
-    "{boba}ซื้อแก้วเดียว|{shrink}ตัวหด|เหลือนิดเดียว",
-    "ในเมืองนี้|ทุกบาท|มีความหมาย|เก็บก่อน|ใช้ทีหลัง|นะคะ",
-]
-CAPTION = ("ในเมืองนี้ หมูออมโตได้ด้วยการเก็บเหรียญ 🐷🪙 แต่ชานมไข่มุกแก้วเดียว...\n"
-           "#หมูออม #ในเมืองนี้ #ออมเงิน #การเงิน #ชานมไข่มุก #animation")
+# Stories live in data/town_stories.json and are used in turn (data/town_history.json remembers
+# which comes next). In a story, "|" = one pop-up word group and {tag} = something happens on screen
+# when this group is said: {coin} pick up a coin and grow, {buy} take the treat from the shop,
+# {shrink} shrink, {skip} shake the head at the shop and walk on.
+STORIES = HERE / "data" / "town_stories.json"
+HISTORY = HERE / "data" / "town_history.json"
+
+
+def pick_story():
+    stories = json.loads(STORIES.read_text(encoding="utf-8"))
+    nxt = json.loads(HISTORY.read_text(encoding="utf-8")).get("next", 0) if HISTORY.exists() else 0
+    index = nxt % len(stories)
+    return index, stories[index]
+
+
+def advance(index):
+    """Remember that this story was used, so the next clip tells the next one."""
+    HISTORY.write_text(json.dumps({"next": index + 1}) + "\n", encoding="utf-8")
+    print(f"next 3D story will be #{index + 1}")
 
 
 # ---------- voice + sound effects ----------
@@ -71,16 +81,21 @@ def effect(audio, kind, t):
     if kind == "coin":      # ding-ding
         tone(audio, t, 0.09, 1319, 1319, 5000, 10)
         tone(audio, t + 0.09, 0.35, 1760, 1760, 5000, 7)
-    elif kind == "boba":    # pop
+    elif kind in ("buy", "boba"):    # pop
         tone(audio, t, 0.14, 380, 900, 6000, 12)
     elif kind == "shrink":  # boing down
         tone(audio, t, 0.6, 700, 120, 6500, 2.5)
+    elif kind == "skip":    # "uh-uh" (no thanks)
+        tone(audio, t, 0.13, 520, 520, 4500, 9)
+        tone(audio, t + 0.17, 0.2, 400, 400, 4500, 7)
 
 
 def voice():
     mc.WORK.mkdir(parents=True, exist_ok=True)
+    index, story = pick_story()
+    print(f"3D story #{index}: {story['treat']}, {story['sky']}")
     chunks = []
-    for sentence in STORY:
+    for sentence in story["story"]:
         for part in sentence.split("|"):
             chunks.append({"text": re.sub(r"\{\w+\}", "", part).strip(),
                            "tags": re.findall(r"\{(\w+)\}", part), "last": False})
@@ -106,7 +121,9 @@ def voice():
         wf.setsampwidth(2)
         wf.setframerate(SR)
         wf.writeframes(audio.tobytes())
-    timeline = {"fps": FPS, "duration": len(audio) / SR, "chunks": chunks, "events": events}
+    timeline = {"fps": FPS, "duration": len(audio) / SR, "chunks": chunks, "events": events,
+                "story": index, "treat": story["treat"], "sky": story["sky"], "seed": 3 + index,
+                "caption": story["caption"]}
     (mc.OUT / "timeline.json").write_text(json.dumps(timeline, ensure_ascii=False, indent=1), encoding="utf-8")
     for c in chunks:
         print(f"{c['start']:5.2f}-{c['end']:5.2f}  {c['text']}  {c['tags'] or ''}")
@@ -193,9 +210,11 @@ def video():
     sheet.save(mc.OUT / "frames.jpg", quality=85)
 
     stamp = datetime.now(mc.sf.BKK).strftime("%Y-%m-%d-%H%M")
-    meta = {"video": f"town-{stamp}.mp4", "cover": f"town-cover-{stamp}.jpg", "caption": CAPTION}
+    caption = tl["caption"]
+    meta = {"video": f"town-{stamp}.mp4", "cover": f"town-cover-{stamp}.jpg", "caption": caption,
+            "date": stamp[:10], "story": tl["story"]}
     (mc.OUT / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
-    (mc.OUT / "caption.txt").write_text(CAPTION, encoding="utf-8")
+    (mc.OUT / "caption.txt").write_text(caption, encoding="utf-8")
     print(f"clip saved: {clip} ({len(frames) / FPS:.0f} s, {clip.stat().st_size / 1e6:.1f} MB)")
 
 
@@ -206,5 +225,7 @@ if __name__ == "__main__":
         voice()
     elif "video" in sys.argv:
         video()
+    elif "advance" in sys.argv:
+        advance(json.loads((mc.OUT / "timeline.json").read_text(encoding="utf-8"))["story"])
     else:
-        sys.exit("use: town_clip.py voice | video | --send")
+        sys.exit("use: town_clip.py voice | video | advance | --send")

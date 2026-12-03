@@ -23,13 +23,17 @@ FPS = TL["fps"]
 N = math.ceil(TL["duration"] * FPS)
 EVENTS = TL["events"]
 COINS = [e["t"] for e in EVENTS if e["type"] == "coin"]
-BOBA = next((e["t"] for e in EVENTS if e["type"] == "boba"), None)
+BUY = next((e["t"] for e in EVENTS if e["type"] in ("buy", "boba")), None)    # takes the treat
+SKIP = next((e["t"] for e in EVENTS if e["type"] == "skip"), None)            # says no and walks on
+SHOP = BUY if BUY is not None else SKIP                                       # where the shop stands
 SHRINK = next((e["t"] for e in EVENTS if e["type"] == "shrink"), None)
+TREAT = TL.get("treat", "boba")
+SKY = TL.get("sky", "day")
 Y0, SPEED = 30.0, 1.5          # หมูออม walks from y=30 towards -y at 1.5 units per second
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
-rnd = random.Random(3)
+rnd = random.Random(TL.get("seed", 3))   # a different town layout and colours for each story
 
 
 # ---------- building blocks ----------
@@ -179,23 +183,69 @@ for k, tc in enumerate(COINS):
     cyl(f"coinface{k}", 0.3, 0.12, (0, 0, 0), (255, 222, 110), parent=c, segs=28, emit=0.3)
     coin_objs.append((c, tc))
 
-# bubble-tea stand + cup
-cup = None
-if BOBA is not None:
-    sy = pig_y(BOBA)
+# ---------- the shop and its treat ----------
+SHOP_COLOURS = {"boba": (240, 110, 150), "icecream": (110, 190, 240), "burger": (240, 160, 60),
+                "toy": (150, 110, 230), "donut": (250, 140, 190), "soda": (230, 60, 60), "cake": (250, 196, 110)}
+
+
+def make_treat(name, kind):
+    """The treat, built with its bottom at the root's position (root = an empty we can move/scale)."""
+    root = empty(name)
+    p = root
+    if kind == "icecream":
+        cyl(f"{name}cone", 0.02, 0.45, (0, 0, 0.225), (222, 170, 100), p, r2=0.17)
+        for j, col in enumerate([(250, 150, 180), (255, 250, 235), (130, 80, 50)]):
+            ball(f"{name}scoop{j}", 0.17, (0, 0, 0.5 + j * 0.2), col, p)
+    elif kind == "burger":
+        cyl(f"{name}bun1", 0.27, 0.1, (0, 0, 0.05), (226, 160, 80), p)
+        cyl(f"{name}patty", 0.28, 0.08, (0, 0, 0.14), (110, 62, 40), p)
+        box(f"{name}cheese", (0.46, 0.46, 0.03), (0, 0, 0.195), (252, 200, 60), p, rot=(0, 0, 0.4))
+        cyl(f"{name}lettuce", 0.3, 0.03, (0, 0, 0.22), (110, 190, 80), p)
+        cyl(f"{name}bun2", 0.27, 0.16, (0, 0, 0.31), (226, 160, 80), p, r2=0.16)
+    elif kind == "toy":
+        box(f"{name}box", (0.5, 0.5, 0.45), (0, 0, 0.225), (150, 110, 230), p)
+        box(f"{name}rib1", (0.52, 0.1, 0.47), (0, 0, 0.225), (252, 214, 70), p)
+        box(f"{name}rib2", (0.1, 0.52, 0.47), (0, 0, 0.225), (252, 214, 70), p)
+        for s in (-1, 1):
+            ball(f"{name}bow{s}", 0.09, (s * 0.09, 0, 0.5), (252, 214, 70), p)
+    elif kind == "donut":
+        for j in range(14):
+            a = j * 2 * math.pi / 14
+            ball(f"{name}d{j}", 0.1, (0.2 * math.cos(a), 0.2 * math.sin(a), 0.1), (214, 152, 90), p)
+            ball(f"{name}i{j}", 0.08, (0.2 * math.cos(a), 0.2 * math.sin(a), 0.16), (250, 140, 190), p)
+    elif kind == "soda":
+        cyl(f"{name}can", 0.15, 0.42, (0, 0, 0.21), (230, 60, 60), p)
+        cyl(f"{name}band", 0.155, 0.1, (0, 0, 0.24), (250, 250, 250), p)
+        cyl(f"{name}top", 0.12, 0.03, (0, 0, 0.435), (200, 204, 212), p)
+    elif kind == "cake":
+        box(f"{name}cake", (0.42, 0.42, 0.32), (0, 0, 0.16), (252, 232, 200), p)
+        box(f"{name}jam", (0.43, 0.43, 0.05), (0, 0, 0.17), (240, 110, 140), p)
+        box(f"{name}icing", (0.43, 0.43, 0.04), (0, 0, 0.33), (255, 255, 255), p)
+        ball(f"{name}cherry", 0.07, (0, 0, 0.4), (220, 30, 50), p)
+    else:   # boba (bubble tea)
+        cup = cyl(f"{name}cup", 0.2, 0.55, (0, 0, 0.275), (214, 172, 122), p, r2=0.24)
+        ball(f"{name}lid", 0.24, (0, 0, 0.27), (250, 250, 250), parent=cup)
+        cyl(f"{name}straw", 0.04, 0.6, (0.05, 0, 0.55), (40, 40, 40), parent=cup)
+        for j in range(8):
+            a = j * math.pi / 4
+            ball(f"{name}pearl{j}", 0.06, (0.2 * math.cos(a), 0.2 * math.sin(a), -0.18), (60, 36, 30), parent=cup)
+    return root
+
+
+treat = None
+if SHOP is not None:
+    sy, col = pig_y(SHOP), SHOP_COLOURS.get(TREAT, (240, 110, 150))
     box("stand", (1.2, 1.6, 0.9), (-2.6, sy, 0.45), (250, 250, 250))
-    box("standstripe", (1.22, 1.62, 0.2), (-2.6, sy, 0.75), (240, 110, 150))
+    box("standstripe", (1.22, 1.62, 0.2), (-2.6, sy, 0.75), col)
     for dy in (-0.7, 0.7):
         cyl(f"post{dy}", 0.05, 2.0, (-2.1, sy + dy, 1.9), (200, 200, 200))
         cyl(f"postb{dy}", 0.05, 2.0, (-3.1, sy + dy, 1.9), (200, 200, 200))
-    box("awning", (1.6, 2.0, 0.15), (-2.6, sy, 2.95), (240, 110, 150))
+    box("awning", (1.6, 2.0, 0.15), (-2.6, sy, 2.95), col)
     box("awning2", (1.6, 0.5, 0.16), (-2.6, sy, 2.96), (255, 255, 255))
-    cup = cyl("cup", 0.2, 0.55, (-2.4, sy, 1.18), (214, 172, 122), r2=0.24)
-    ball("lid", 0.24, (0, 0, 0.27), (250, 250, 250), parent=cup)
-    cyl("straw", 0.04, 0.6, (0.05, 0, 0.55), (40, 40, 40), parent=cup)
-    for j in range(8):
-        a = j * math.pi / 4
-        ball(f"pearl{j}", 0.06, (0.2 * math.cos(a), 0.2 * math.sin(a), -0.18), (60, 36, 30), parent=cup)
+    sign = make_treat("sign", TREAT)          # a big copy on the roof shows what the shop sells
+    sign.location, sign.scale = (-2.6, sy, 3.03), (2.2, 2.2, 2.2)
+    treat = make_treat("treat", TREAT)
+    treat.location = (-2.4, sy, 0.9)
 
 # ---------- หมูออม, blocky (faces -y, the way it walks) ----------
 PINK, PINK2, DARK = (246, 178, 196), (232, 132, 162), (90, 30, 50)
@@ -253,10 +303,15 @@ for f in range(1, N + 1):
     ph = t * 2 * math.pi / 0.55
     pig.location = (0, y, 0.15 + 0.06 * abs(math.sin(ph)) * s)
     pig.scale = (s, s, s)
-    pig.rotation_euler = (0, 0, 0.06 * math.sin(ph))
+    turn = 0.06 * math.sin(ph)
+    if SKIP is not None and 0 <= t - SKIP < 1.2:   # look at the shop, then shake the head "no thanks"
+        k = t - SKIP
+        turn += (0.45 * math.sin(math.pi * min(k / 0.3, 1.0)) if k < 0.3
+                 else 0.4 * math.sin((k - 0.3) * 2 * math.pi * 2.5) * (1 - (k - 0.3) / 0.9))
+    pig.rotation_euler = (0, 0, turn)
     for ob, k in ((pig, "location"), (pig, "scale"), (pig, "rotation_euler")):
         ob.keyframe_insert(k, frame=f)
-    holding = BOBA is not None and t >= BOBA
+    holding = BUY is not None and t >= BUY
     for side, leg, arm in zip((-1, 1), legs, arms):
         leg.rotation_euler = (side * 0.5 * math.sin(ph), 0, 0)
         hold = holding and side == 1   # right arm holds the cup out to the side
@@ -270,17 +325,17 @@ for f in range(1, N + 1):
         c.scale = (1 - gone + 1e-3,) * 3
         for k in ("rotation_euler", "location", "scale"):
             c.keyframe_insert(k, frame=f)
-    if cup is not None:
-        hand = (0.62 * s + 0.2, y - 0.3 * s, 0.15 + 0.75 * s)   # held at its side, so the face stays visible
-        stand = (-2.4, pig_y(BOBA), 1.18)
-        if t < BOBA:
+    if treat is not None and BUY is not None:
+        hand = (0.62 * s + 0.2, y - 0.3 * s, 0.15 + 0.75 * s - 0.27)   # held at its side, face stays visible
+        stand = (-2.4, pig_y(BUY), 0.9)
+        if t < BUY:
             p = stand
         else:
-            q = min((t - BOBA) / 0.3, 1.0)
+            q = min((t - BUY) / 0.3, 1.0)
             p = tuple(a + (b - a) * q for a, b in zip(stand, hand))
             p = (p[0], p[1], p[2] + 0.8 * math.sin(math.pi * q))
-        cup.location = p
-        cup.keyframe_insert("location", frame=f)
+        treat.location = p
+        treat.keyframe_insert("location", frame=f)
     zoom = s - 1
     cam.location = (2.6 + zoom * 1.2, y - 6.6 - zoom * 2.4, 2.3 + zoom * 1.4)
     target.location = (0, y, 0.15 + 1.25 * s)
@@ -289,15 +344,21 @@ for f in range(1, N + 1):
 
 # ---------- light, sky, render settings ----------
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-sun.data.energy = 3.5
 sun.data.angle = 0.15
-sun.rotation_euler = (math.radians(50), 0, math.radians(-35))
+if SKY == "sunset":   # warm, low evening sun and an orange sky
+    sun.data.energy, sun.data.color = 3.2, (1.0, 0.72, 0.5)
+    sun.rotation_euler = (math.radians(68), 0, math.radians(-35))
+    sky_colour, sky_strength = (1.0, 0.56, 0.36, 1.0), 0.9
+else:
+    sun.data.energy = 3.5
+    sun.rotation_euler = (math.radians(50), 0, math.radians(-35))
+    sky_colour, sky_strength = (0.42, 0.66, 1.0, 1.0), 1.0
 scene.collection.objects.link(sun)
 world = bpy.data.worlds.new("sky")
 world.use_nodes = True
 bg = world.node_tree.nodes["Background"]
-bg.inputs["Color"].default_value = (0.42, 0.66, 1.0, 1.0)
-bg.inputs["Strength"].default_value = 1.0
+bg.inputs["Color"].default_value = sky_colour
+bg.inputs["Strength"].default_value = sky_strength
 scene.world = world
 
 scene.render.engine = "CYCLES"

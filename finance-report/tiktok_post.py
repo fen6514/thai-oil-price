@@ -154,6 +154,39 @@ def refresh(mode: str) -> dict:
     return new
 
 
+def bkk_today():
+    import datetime as dt
+    return (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=7)).date()
+
+
+def todays_clip() -> str:
+    """Posting days are Mon/Wed/Fri. Posts take turns: money fact, 3D town, money fact, 3D town...
+    (counted from Monday 30 Nov 2026, so Mon 7 Dec 2026 is the first 3D town day)."""
+    import datetime as dt
+    today = bkk_today()
+    slot = {0: 0, 2: 1, 4: 2}.get(today.weekday())
+    if slot is None:
+        return "money-fact"
+    count = (today - dt.date(2026, 11, 30)).days // 7 * 3 + slot
+    return "3d-town" if count % 2 else "money-fact"
+
+
+def resolve_clip(clip: str) -> str:
+    if clip != "auto":
+        return clip
+    clip = todays_clip()
+    if clip == "3d-town":   # only use the 3D clip if today's one was made; otherwise post the money fact
+        try:
+            made = json.loads(download("town-clips", "meta.json")).get("date")
+        except Exception:
+            made = None
+        if made != bkk_today().isoformat():
+            print(f"⚠️  Today's 3D clip isn't ready (latest is from {made}) – sending the money-fact clip instead.")
+            clip = "money-fact"
+    print(f"📅 Today's turn: {clip}")
+    return clip
+
+
 def download(branch: str, name: str) -> bytes:
     url = f"{REPO_RAW}/{branch}/{name}?nocache={int(time.time())}"
     with urllib.request.urlopen(url, timeout=120) as r:
@@ -298,13 +331,18 @@ def post(mode: str, clip: str, privacy: str) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("command", choices=["connect", "post", "draft"])
+    ap.add_argument("command", choices=["connect", "post", "draft", "which"])
     ap.add_argument("--mode", choices=list(CLIENT_KEYS), default="sandbox")
     ap.add_argument("--code", default=os.environ.get("TIKTOK_CODE", ""))
-    ap.add_argument("--clip", choices=list(CLIPS), default="money-fact")
+    ap.add_argument("--clip", choices=list(CLIPS) + ["auto"], default="money-fact")
     ap.add_argument("--privacy", default="SELF_ONLY",
                     choices=["SELF_ONLY", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "PUBLIC_TO_EVERYONE"])
     a = ap.parse_args()
+    if a.command == "which":   # used by the 3D workflow: is today a 3D town day?
+        print(todays_clip())
+        return
+    if a.command in ("post", "draft"):
+        a.clip = resolve_clip(a.clip)
     if a.command == "connect":
         if not a.code:
             sys.exit("Paste the one-time code from the TikTok connect page.")
