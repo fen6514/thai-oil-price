@@ -160,9 +160,31 @@ def download(branch: str, name: str) -> bytes:
         return r.read()
 
 
+def tiktok_ready(video: bytes) -> bytes:
+    """TikTok needs 23-60 frames per second; our cartoon clips are made at 20.
+    If needed, re-save the clip at 30 fps (frames are repeated, it looks the same)."""
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        src, dst = Path(tmp, "in.mp4"), Path(tmp, "out.mp4")
+        src.write_bytes(video)
+        rate = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
+             "-of", "default=nw=1:nk=1", str(src)], capture_output=True, text=True, check=True).stdout.strip()
+        num, _, den = rate.partition("/")
+        fps = float(num) / float(den or 1)
+        if 23 <= fps <= 60:
+            return video
+        print(f"🎞️  Clip is {fps:g} fps – converting to 30 fps for TikTok")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-vf", "fps=30", "-c:v", "libx264",
+                        "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "copy",
+                        "-movflags", "+faststart", str(dst)], check=True)
+        return dst.read_bytes()
+
+
 def post(mode: str, clip: str, privacy: str) -> None:
     branch = CLIPS[clip]
-    video = download(branch, "latest.mp4")
+    video = tiktok_ready(download(branch, "latest.mp4"))
     caption = download(branch, "caption.txt").decode("utf-8").strip()
     size = len(video)
     print(f"🎬 Clip: {clip} ({size / 1e6:.1f} MB) from branch '{branch}'")
