@@ -5,12 +5,17 @@ on:
   workflow_dispatch:
     inputs:
       clip:
-        description: "Which clip to post (the latest one made)"
+        description: "Which clip (the latest one made)"
         type: choice
         options: [money-fact, news, 3d-town]
         default: money-fact
+      how:
+        description: "draft = send to my TikTok inbox, I post it myself (works with a public account). direct = post now (test version: private account only)"
+        type: choice
+        options: [draft, direct]
+        default: draft
       privacy:
-        description: "Who can see it (the test version can only post 'SELF_ONLY' = only me)"
+        description: "Only for 'direct': who can see it (test version can only use SELF_ONLY)"
         type: choice
         options: [SELF_ONLY, MUTUAL_FOLLOW_FRIENDS, FOLLOWER_OF_CREATOR, PUBLIC_TO_EVERYONE]
         default: SELF_ONLY
@@ -32,6 +37,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TIKTOK_SECRET: ${{ inputs.mode == 'live' && secrets.TIKTOK_CLIENT_SECRET || secrets.TIKTOK_SANDBOX_SECRET }}
+      FINANCE_LINE_TOKEN: ${{ secrets.FINANCE_LINE_TOKEN }}   # to send the caption to my LINE
+      LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,8 +52,13 @@ jobs:
         run: |
           mkdir -p tt-store
           if git fetch -q --depth 1 origin tiktok-store 2>/dev/null; then git archive FETCH_HEAD | tar -x -C tt-store; fi
-      - name: Post the clip to TikTok
-        run: python finance-report/tiktok_post.py post --mode ${{ inputs.mode }} --clip ${{ inputs.clip }} --privacy ${{ inputs.privacy }}
+      - name: Send the clip to TikTok
+        run: |
+          if [ "${{ inputs.how }}" = "draft" ]; then
+            python finance-report/tiktok_post.py draft --mode ${{ inputs.mode }} --clip ${{ inputs.clip }}
+          else
+            python finance-report/tiktok_post.py post --mode ${{ inputs.mode }} --clip ${{ inputs.clip }} --privacy ${{ inputs.privacy }}
+          fi
       - name: Save the renewed encrypted login
         if: always()
         run: |
