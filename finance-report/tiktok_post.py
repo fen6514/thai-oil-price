@@ -182,6 +182,71 @@ def tiktok_ready(video: bytes) -> bytes:
         return dst.read_bytes()
 
 
+def chunks(size: int) -> tuple[int, int]:
+    return (size, 1) if size <= MAX_SINGLE else (CHUNK, size // CHUNK)
+
+
+def upload(upload_url: str, video: bytes, chunk_size: int, count: int) -> None:
+    mask(upload_url)
+    size = len(video)
+    for i in range(count):
+        start = i * chunk_size
+        end = size if i == count - 1 else start + chunk_size
+        status, res = http("PUT", upload_url, raw=video[start:end], headers={
+            "Content-Type": "video/mp4",
+            "Content-Length": str(end - start),
+            "Content-Range": f"bytes {start}-{end - 1}/{size}",
+        })
+        if status not in (200, 201, 206):
+            sys.exit(f"Upload failed on part {i + 1}/{count} (HTTP {status}): {res}")
+        print(f"⬆️  Uploaded part {i + 1}/{count}")
+
+
+def line_caption(clip: str, caption: str) -> None:
+    """Send the caption to Fen's LINE, ready to copy into the TikTok draft."""
+    token = os.environ.get("FINANCE_LINE_TOKEN", "").strip()
+    user = os.environ.get("LINE_USER_ID", "").strip()
+    if not token or not user:
+        print("(LINE secrets not available – caption not sent to LINE)")
+        return
+    msgs = [{"type": "text", "text": f"📥 ส่งคลิป {clip} ไปที่กล่องจดหมาย TikTok แล้ว\n"
+                                     "เปิดแอป TikTok > แจ้งเตือน (หรือ Inbox) > แตะคลิป\n"
+                                     "วางแคปชันด้านล่าง เปิดป้าย \"AI-generated content\" แล้วกดโพสต์ได้เลย 👇"},
+            {"type": "text", "text": caption[:4900]}]
+    status, res = http("POST", "https://api.line.me/v2/bot/message/push", {"to": user, "messages": msgs},
+                       {"Authorization": f"Bearer {token}"})
+    print(f"💬 Caption sent to LINE (HTTP {status})" if status == 200 else f"LINE push failed (HTTP {status}): {res}")
+
+
+def draft(mode: str, clip: str) -> None:
+    """Send the clip to the creator's TikTok inbox as a draft; the creator posts it in the app."""
+    branch = CLIPS[clip]
+    video = tiktok_ready(download(branch, "latest.mp4"))
+    caption = download(branch, "caption.txt").decode("utf-8").strip()
+    size = len(video)
+    print(f"🎬 Clip: {clip} ({size / 1e6:.1f} MB) from branch '{branch}'")
+
+    token = refresh(mode)["access_token"]
+    chunk_size, count = chunks(size)
+    data = api(token, "/v2/post/publish/inbox/video/init/", {
+        "source_info": {"source": "FILE_UPLOAD", "video_size": size,
+                        "chunk_size": chunk_size, "total_chunk_count": count}})
+    upload(data["upload_url"], video, chunk_size, count)
+
+    for _ in range(60):
+        time.sleep(10)
+        st = api(token, "/v2/post/publish/status/fetch/", {"publish_id": data["publish_id"]})
+        s = st.get("status")
+        print(f"   status: {s}")
+        if s in ("SEND_TO_USER_INBOX", "PUBLISH_COMPLETE"):
+            print("✅ Draft is in your TikTok inbox – open the TikTok app to post it.")
+            line_caption(clip, caption)
+            return
+        if s == "FAILED":
+            sys.exit(f"❌ TikTok could not take the draft: {st.get('fail_reason')}")
+    sys.exit("TikTok is still processing after 10 minutes – check the TikTok app.")
+
+
 def post(mode: str, clip: str, privacy: str) -> None:
     branch = CLIPS[clip]
     video = tiktok_ready(download(branch, "latest.mp4"))
@@ -200,11 +265,7 @@ def post(mode: str, clip: str, privacy: str) -> None:
         sys.exit(f"Privacy '{privacy}' is not allowed for this account/app right now "
                  f"(allowed: {', '.join(options)}). Unapproved apps can only post SELF_ONLY.")
 
-    if size <= MAX_SINGLE:
-        chunk_size, count = size, 1
-    else:
-        chunk_size, count = CHUNK, size // CHUNK
-
+    chunk_size, count = chunks(size)
     body = {
         "post_info": {
             "title": caption[:2200],
@@ -219,20 +280,8 @@ def post(mode: str, clip: str, privacy: str) -> None:
                         "chunk_size": chunk_size, "total_chunk_count": count},
     }
     data = api(token, "/v2/post/publish/video/init/", body)
-    publish_id, upload_url = data["publish_id"], data["upload_url"]
-    mask(upload_url)
-
-    for i in range(count):
-        start = i * chunk_size
-        end = size if i == count - 1 else start + chunk_size
-        status, res = http("PUT", upload_url, raw=video[start:end], headers={
-            "Content-Type": "video/mp4",
-            "Content-Length": str(end - start),
-            "Content-Range": f"bytes {start}-{end - 1}/{size}",
-        })
-        if status not in (200, 201, 206):
-            sys.exit(f"Upload failed on part {i + 1}/{count} (HTTP {status}): {res}")
-        print(f"⬆️  Uploaded part {i + 1}/{count}")
+    publish_id = data["publish_id"]
+    upload(data["upload_url"], video, chunk_size, count)
 
     for _ in range(60):
         time.sleep(10)
@@ -249,7 +298,7 @@ def post(mode: str, clip: str, privacy: str) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("command", choices=["connect", "post"])
+    ap.add_argument("command", choices=["connect", "post", "draft"])
     ap.add_argument("--mode", choices=list(CLIENT_KEYS), default="sandbox")
     ap.add_argument("--code", default=os.environ.get("TIKTOK_CODE", ""))
     ap.add_argument("--clip", choices=list(CLIPS), default="money-fact")
@@ -260,6 +309,8 @@ def main() -> None:
         if not a.code:
             sys.exit("Paste the one-time code from the TikTok connect page.")
         connect(a.mode, a.code)
+    elif a.command == "draft":
+        draft(a.mode, a.clip)
     else:
         post(a.mode, a.clip, a.privacy)
 
