@@ -1,0 +1,56 @@
+name: TikTok post
+
+# Manual for now. A 3-times-a-week schedule gets added after the test works.
+on:
+  workflow_dispatch:
+    inputs:
+      clip:
+        description: "Which clip to post (the latest one made)"
+        type: choice
+        options: [money-fact, news, 3d-town]
+        default: money-fact
+      privacy:
+        description: "Who can see it (the test version can only post 'SELF_ONLY' = only me)"
+        type: choice
+        options: [SELF_ONLY, MUTUAL_FOLLOW_FRIENDS, FOLLOWER_OF_CREATOR, PUBLIC_TO_EVERYONE]
+        default: SELF_ONLY
+      mode:
+        description: "App version"
+        type: choice
+        options: [sandbox, live]
+        default: sandbox
+
+permissions:
+  contents: write   # to save the renewed ENCRYPTED login on the "tiktok-store" branch
+
+concurrency:
+  group: repo-push
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    env:
+      TIKTOK_SECRET: ${{ inputs.mode == 'live' && secrets.TIKTOK_CLIENT_SECRET || secrets.TIKTOK_SANDBOX_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet cryptography
+      - name: Get the saved (encrypted) logins
+        run: |
+          mkdir -p tt-store
+          if git fetch -q --depth 1 origin tiktok-store 2>/dev/null; then git archive FETCH_HEAD | tar -x -C tt-store; fi
+      - name: Post the clip to TikTok
+        run: python finance-report/tiktok_post.py post --mode ${{ inputs.mode }} --clip ${{ inputs.clip }} --privacy ${{ inputs.privacy }}
+      - name: Save the renewed encrypted login
+        if: always()
+        run: |
+          cd tt-store
+          [ -n "$(ls -A)" ] || exit 0
+          git init -q -b tiktok-store
+          git config user.name "tiktok-poster-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -q -m "Renew encrypted TikTok login"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" tiktok-store

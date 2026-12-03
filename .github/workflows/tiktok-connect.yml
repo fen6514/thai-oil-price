@@ -1,0 +1,51 @@
+name: TikTok connect
+
+# Run this once after signing in at https://fen6514.github.io/thai-oil-price/connect.html
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Which app version did you sign in to?"
+        type: choice
+        options: [sandbox, live]
+        default: sandbox
+      code:
+        description: "Paste the one-time code from the TikTok connect page"
+        type: string
+        required: true
+
+permissions:
+  contents: write   # to save the ENCRYPTED login on the "tiktok-store" branch
+
+concurrency:
+  group: repo-push
+  cancel-in-progress: false
+
+jobs:
+  connect:
+    runs-on: ubuntu-latest
+    env:
+      TIKTOK_CODE: ${{ inputs.code }}
+      TIKTOK_SECRET: ${{ inputs.mode == 'live' && secrets.TIKTOK_CLIENT_SECRET || secrets.TIKTOK_SANDBOX_SECRET }}
+    steps:
+      - name: Hide the one-time code from the log
+        run: echo "::add-mask::$TIKTOK_CODE"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet cryptography
+      - name: Get the saved (encrypted) logins
+        run: |
+          mkdir -p tt-store
+          if git fetch -q --depth 1 origin tiktok-store 2>/dev/null; then git archive FETCH_HEAD | tar -x -C tt-store; fi
+      - name: Swap the code for a TikTok login
+        run: python finance-report/tiktok_post.py connect --mode ${{ inputs.mode }}
+      - name: Save the encrypted login
+        run: |
+          cd tt-store
+          git init -q -b tiktok-store
+          git config user.name "tiktok-poster-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -q -m "Update encrypted TikTok login"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" tiktok-store
