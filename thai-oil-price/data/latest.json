@@ -1,7 +1,52 @@
 {
   "date": "2026-12-08",
-  "updated": "2026-12-08T07:04+07:00",
+  "updated": "2026-12-08T19:12+07:00",
   "prices": [
+    {
+      "brand": "PTT",
+      "product": "Diesel B20",
+      "price": 32.9
+    },
+    {
+      "brand": "PTT",
+      "product": "Diesel",
+      "price": 39.34
+    },
+    {
+      "brand": "PTT",
+      "product": "Gasohol E20",
+      "price": 29.6
+    },
+    {
+      "brand": "PTT",
+      "product": "Gasohol 91",
+      "price": 37.82
+    },
+    {
+      "brand": "PTT",
+      "product": "Gasohol 95",
+      "price": 38.19
+    },
+    {
+      "brand": "PTT",
+      "product": "Gasoline 95",
+      "price": 47.68
+    },
+    {
+      "brand": "PTT",
+      "product": "Super Power GSH95",
+      "price": 47.05
+    },
+    {
+      "brand": "PTT",
+      "product": "Premium Diesel",
+      "price": 49.05
+    },
+    {
+      "brand": "PTT",
+      "product": "Super Power X99",
+      "price": 49.05
+    },
     {
       "brand": "Bangchak",
       "product": "DIESEL B20",
