@@ -1,9 +1,9 @@
 {
   "direction": "down",
-  "change_pct": -8.87,
+  "change_pct": -9.02,
   "threshold_pct": 2.0,
   "from": "2026-12-04",
   "to": "2026-12-11",
-  "brent_usd": 83.24,
-  "usdthb": 33.92
+  "brent_usd": 82.74,
+  "usdthb": 34.07
 }

@@ -1,16 +1,16 @@
 {
-  "date": "2026-12-11",
-  "updated": "2026-12-11T19:34+07:00",
+  "date": "2026-12-12",
+  "updated": "2026-12-12T07:10+07:00",
   "prices": [
     {
       "brand": "PTT",
       "product": "Diesel B20",
-      "price": 32.9
+      "price": 32.2
     },
     {
       "brand": "PTT",
       "product": "Diesel",
-      "price": 39.34
+      "price": 38.64
     },
     {
       "brand": "PTT",
@@ -50,14 +50,14 @@
     {
       "brand": "Bangchak",
       "product": "DIESEL B20",
-      "price": 32.9,
-      "tomorrow": 32.9
+      "price": 32.2,
+      "tomorrow": 32.2
     },
     {
       "brand": "Bangchak",
       "product": "Hi Diesel S",
-      "price": 39.34,
-      "tomorrow": 39.34
+      "price": 38.64,
+      "tomorrow": 38.64
     },
     {
       "brand": "Bangchak",

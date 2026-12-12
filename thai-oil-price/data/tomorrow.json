@@ -1,19 +1,19 @@
 {
-  "for_date": "2026-12-12",
-  "checked": "2026-12-11T19:34+07:00",
+  "for_date": "2026-12-13",
+  "checked": "2026-12-12T07:10+07:00",
   "items": [
     {
       "brand": "Bangchak",
       "product": "DIESEL B20",
-      "today": 32.9,
-      "tomorrow": 32.9,
+      "today": 32.2,
+      "tomorrow": 32.2,
       "change": 0.0
     },
     {
       "brand": "Bangchak",
       "product": "Hi Diesel S",
-      "today": 39.34,
-      "tomorrow": 39.34,
+      "today": 38.64,
+      "tomorrow": 38.64,
       "change": 0.0
     },
     {
