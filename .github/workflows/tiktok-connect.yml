@@ -9,6 +9,11 @@ on:
         type: choice
         options: [sandbox, live]
         default: sandbox
+      account:
+        description: "Which channel is this TikTok account? (money = หมูออม, food = น้องข้าวหอม)"
+        type: choice
+        options: [money, food]
+        default: money
       code:
         description: "Paste the one-time code from the TikTok connect page"
         type: string
@@ -40,7 +45,7 @@ jobs:
           mkdir -p tt-store
           if git fetch -q --depth 1 origin tiktok-store 2>/dev/null; then git archive FETCH_HEAD | tar -x -C tt-store; fi
       - name: Swap the code for a TikTok login
-        run: python finance-report/tiktok_post.py connect --mode ${{ inputs.mode }}
+        run: python finance-report/tiktok_post.py connect --mode ${{ inputs.mode }} --account ${{ inputs.account }}
       - name: Save the encrypted login
         run: |
           cd tt-store

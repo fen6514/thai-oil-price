@@ -1,0 +1,73 @@
+name: TikTok food clip
+
+# Mon/Wed/Fri 17:00 Bangkok: น้องข้าวหอม tells one Thai food fact (from data/food_facts.json).
+# The "TikTok post" workflow sends it to the food account's TikTok inbox at 18:00.
+on:
+  schedule:
+    - cron: "0 10 * * 1,3,5"   # 17:00 Bangkok time, Monday, Wednesday, Friday
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: "Make the clip only (don't save the topic as used)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # to put the clip on the "food-clips" branch and save used topics
+
+concurrency:
+  group: repo-push
+  cancel-in-progress: false
+
+jobs:
+  clip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install video tools, fonts and libraries
+        run: |
+          timeout 180 sudo apt-get update -qq || echo "apt update slow - using the old package list"
+          sudo apt-get install -y -qq ffmpeg fonts-thai-tlwg fonts-noto-color-emoji libraqm0 libfribidi0 > /dev/null
+          mkdir -p finance-report/fonts
+          for f in Kanit-SemiBold Kanit-Regular; do
+            curl -sSfL -o "finance-report/fonts/$f.ttf" "https://github.com/google/fonts/raw/main/ofl/kanit/$f.ttf" || echo "could not download $f"
+          done
+          pip install --quiet --upgrade pillow matplotlib edge-tts gTTS
+      - name: Pick the next food fact and make the clip
+        run: python finance-report/make_food_clip.py
+      - name: Keep a copy on the run page (download from "Artifacts")
+        uses: actions/upload-artifact@v4
+        with:
+          name: food-clip
+          path: |
+            finance-report/food-out/clip.mp4
+            finance-report/food-out/frames.jpg
+            finance-report/food-out/caption.txt
+          retention-days: 7
+      - name: Put the clip on the "food-clips" branch (only the latest clip is kept)
+        run: |
+          cd finance-report/food-out
+          VIDEO=$(python -c "import json;print(json.load(open('meta.json'))['video'])")
+          COVER=$(python -c "import json;print(json.load(open('meta.json'))['cover'])")
+          mkdir publish && cp clip.mp4 "publish/$VIDEO" && cp cover.jpg "publish/$COVER"
+          cp clip.mp4 publish/latest.mp4 && cp caption.txt publish/caption.txt && cp meta.json publish/meta.json
+          cp frames.jpg publish/frames.jpg && cp script.json publish/script.json
+          cd publish
+          git init -q -b food-clips
+          git config user.name "tiktok-clip-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -q -m "Latest food clip"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" food-clips
+      - name: Remember the topic (so it isn't repeated)
+        if: ${{ !inputs.preview }}
+        run: |
+          git config user.name "tiktok-clip-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add finance-report/data/food_history.json
+          git diff --cached --quiet || git commit -m "Food topic used"
+          git pull --rebase --quiet
+          git push
