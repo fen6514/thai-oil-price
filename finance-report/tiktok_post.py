@@ -26,7 +26,10 @@ CLIENT_KEYS = {"sandbox": "sbaw0hp41nhzsf501r", "live": "awti05xhd1gs1zw2"}
 REDIRECT_URI = "https://fen6514.github.io/thai-oil-price/callback.html"
 API = "https://open.tiktokapis.com"
 REPO_RAW = "https://raw.githubusercontent.com/fen6514/thai-oil-price"
-CLIPS = {"money-fact": "fact-clips", "news": "clips", "3d-town": "town-clips"}
+CLIPS = {"money-fact": "fact-clips", "news": "clips", "3d-town": "town-clips", "food": "food-clips"}
+# Each TikTok account (channel) has its own saved login. "money" = the first account (หมูออม).
+ACCOUNTS = {"money": "ช่องการเงิน (หมูออม)", "food": "ช่องอาหาร (น้องข้าวหอม)"}
+ACCOUNT = "money"   # set from --account
 STORE = Path(os.environ.get("TIKTOK_STORE", "tt-store"))
 MAX_SINGLE = 64 * 1024 * 1024
 CHUNK = 10 * 1024 * 1024
@@ -53,24 +56,29 @@ def _key() -> bytes:
 
 
 def store_path(mode: str) -> Path:
-    return STORE / f"token-{mode}.bin"
+    return STORE / (f"token-{mode}.bin" if ACCOUNT == "money" else f"token-{mode}-{ACCOUNT}.bin")
+
+
+def _aad(mode: str) -> bytes:
+    return (mode if ACCOUNT == "money" else f"{mode}:{ACCOUNT}").encode()
 
 
 def save_tokens(mode: str, tok: dict) -> None:
     STORE.mkdir(parents=True, exist_ok=True)
     nonce = os.urandom(12)
-    data = AESGCM(_key()).encrypt(nonce, json.dumps(tok).encode(), mode.encode())
+    data = AESGCM(_key()).encrypt(nonce, json.dumps(tok).encode(), _aad(mode))
     store_path(mode).write_bytes(nonce + data)
 
 
 def load_tokens(mode: str) -> dict:
     p = store_path(mode)
     if not p.exists():
-        sys.exit(f"No saved TikTok login for '{mode}'. Sign in first at "
-                 "https://fen6514.github.io/thai-oil-price/connect.html and run the 'TikTok connect' workflow.")
+        sys.exit(f"No saved TikTok login for the '{ACCOUNT}' account ({mode}). Sign in to that TikTok account at "
+                 "https://fen6514.github.io/thai-oil-price/connect.html and run the 'TikTok connect' workflow "
+                 f"with account = {ACCOUNT}.")
     raw = p.read_bytes()
     try:
-        tok = json.loads(AESGCM(_key()).decrypt(raw[:12], raw[12:], mode.encode()))
+        tok = json.loads(AESGCM(_key()).decrypt(raw[:12], raw[12:], _aad(mode)))
     except Exception:
         sys.exit("Could not unlock the saved login (was the client secret changed?). Please connect again.")
     mask(tok.get("access_token", ""))
@@ -140,7 +148,7 @@ def connect(mode: str, code: str) -> None:
     tok = token_request(mode, {"code": code, "grant_type": "authorization_code", "redirect_uri": REDIRECT_URI})
     save_tokens(mode, tok)
     days = (tok["refresh_expires"] - int(time.time())) // 86400
-    print(f"✅ Connected ({mode}). Allowed: {tok['scope']}. Login stays valid for about {days} days "
+    print(f"✅ Connected the {ACCOUNT} account ({mode}). Allowed: {tok['scope']}. Login stays valid for about {days} days "
           "and renews itself every time the poster runs.")
 
 
@@ -172,6 +180,18 @@ def todays_clip() -> str:
 
 
 def resolve_clip(clip: str) -> str:
+    if ACCOUNT == "food":   # the food channel only posts food clips
+        if clip not in ("auto", "food"):
+            sys.exit(f"The food account only posts food clips (asked for '{clip}').")
+        try:
+            made = json.loads(download("food-clips", "meta.json")).get("date")
+        except Exception:
+            made = None
+        if clip == "auto" and made != bkk_today().isoformat():
+            sys.exit(f"Today's food clip isn't ready (latest is from {made}) – check the 'TikTok food clip' run.")
+        return "food"
+    if clip == "food":
+        sys.exit("Food clips go to the food account – choose account = food.")
     if clip != "auto":
         return clip
     clip = todays_clip()
@@ -242,8 +262,8 @@ def line_caption(clip: str, caption: str) -> None:
     if not token or not user:
         print("(LINE secrets not available – caption not sent to LINE)")
         return
-    msgs = [{"type": "text", "text": f"📥 ส่งคลิป {clip} ไปที่กล่องจดหมาย TikTok แล้ว\n"
-                                     "เปิดแอป TikTok > แจ้งเตือน (หรือ Inbox) > แตะคลิป\n"
+    msgs = [{"type": "text", "text": f"📥 ส่งคลิป {clip} ไปที่กล่องจดหมาย TikTok ของ{ACCOUNTS[ACCOUNT]} แล้ว\n"
+                                     "เปิดแอป TikTok > สลับไปบัญชีนี้ > แจ้งเตือน (หรือ Inbox) > แตะคลิป\n"
                                      "วางแคปชันด้านล่าง เปิดป้าย \"AI-generated content\" แล้วกดโพสต์ได้เลย 👇"},
             {"type": "text", "text": caption[:4900]}]
     status, res = http("POST", "https://api.line.me/v2/bot/message/push", {"to": user, "messages": msgs},
@@ -333,11 +353,14 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("command", choices=["connect", "post", "draft", "which"])
     ap.add_argument("--mode", choices=list(CLIENT_KEYS), default="sandbox")
+    ap.add_argument("--account", choices=list(ACCOUNTS), default="money")
     ap.add_argument("--code", default=os.environ.get("TIKTOK_CODE", ""))
     ap.add_argument("--clip", choices=list(CLIPS) + ["auto"], default="money-fact")
     ap.add_argument("--privacy", default="SELF_ONLY",
                     choices=["SELF_ONLY", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "PUBLIC_TO_EVERYONE"])
     a = ap.parse_args()
+    global ACCOUNT
+    ACCOUNT = a.account
     if a.command == "which":   # used by the 3D workflow: is today a 3D town day?
         print(todays_clip())
         return
