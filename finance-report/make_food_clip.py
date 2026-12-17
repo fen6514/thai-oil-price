@@ -1,11 +1,11 @@
 """
-"Thai food fact" TikTok clip for the food channel: น้องข้าวหอม (a cartoon rice bowl)
+"Thai food fact" TikTok clip for the food channel: หมูเชฟ (a cartoon chef piggy)
 tells one fun fact about Thai food.
 
 Scripts come from the checked list in data/food_facts.json (free). Facts already used are
 remembered in data/food_history.json so they don't repeat until the whole list is used.
 The animation and voice reuse the money-fact clip (make_fact_clip.py / make_clip.py),
-with a new mascot, warm food colours and food floating in the background.
+with a chef piggy, warm food colours and food floating in the background.
 
   python finance-report/make_food_clip.py      # makes the clip in finance-report/food-out/
 """
@@ -24,7 +24,7 @@ mc = fc.mc                   # make_clip (voice, video, fonts)
 mc.OUT = HERE / "food-out"
 mc.WORK = mc.OUT / "work"
 mc.CLIP_BRANCH = "food-clips"
-mc.HEADER = "น้องข้าวหอมเล่าเรื่องอาหาร"
+mc.HEADER = "หมูเชฟเล่าเรื่องอาหาร"
 fc.FACTS = HERE / "data" / "food_facts.json"
 fc.HISTORY = HERE / "data" / "food_history.json"
 fc.SMALL_PRINT = "เรื่องเล่าอาหารเพื่อความรู้และความสนุก"
@@ -34,21 +34,22 @@ fc.SCENE_COLOURS = [((92, 30, 14), (196, 84, 36)),     # chilli red-orange
                     ((70, 20, 50), (170, 56, 104)),    # dragon-fruit pink
                     ((20, 50, 86), (40, 110, 170))]    # butterfly-pea blue
 
-# ---------- the mascot: น้องข้าวหอม, a rice bowl (same size and API as the piggy) ----------
-RICE, RICE_SHADE = (255, 253, 246), (226, 220, 204)
-BOWL, BOWL_SHADE = (247, 241, 228), (222, 210, 190)
-BLUE = (46, 104, 186)
-LINE = (96, 64, 40)
-EYE, MOUTH_IN, TONGUE = (45, 30, 24), (120, 40, 40), (232, 96, 106)
-CHEEK = (246, 150, 160)
-_bowls = {}
+# ---------- the mascot: หมูเชฟ, a chef piggy (same size and API as หมูออม) ----------
+# Different from หมูออม: no coin slot, white chef's hat, red neck scarf, peachier pink.
+SKIN, SKIN_DARK = (250, 196, 190), (238, 150, 150)
+LINE = (140, 60, 70)
+HAT, HAT_SHADE = (255, 255, 255), (226, 230, 238)
+SCARF, SCARF_DARK = (222, 54, 54), (170, 30, 40)
+EYE, DEEP, TONGUE = (45, 18, 30), (114, 36, 62), (230, 90, 110)
+CHEEK = (242, 118, 140)
+_chefs = {}
 
 
-def bowl(mouth, blink):
-    """Rice-bowl picture (RGBA, 360x340). mouth 0 = closed smile .. 3 = wide open."""
+def chef_pig(mouth, blink):
+    """Chef-pig picture (RGBA, 360x340). mouth 0 = closed smile .. 3 = wide open."""
     key = (mouth, blink)
-    if key in _bowls:
-        return _bowls[key]
+    if key in _chefs:
+        return _chefs[key]
     from PIL import Image, ImageDraw
     s = 2
     im = Image.new("RGBA", (360 * s, 340 * s), (0, 0, 0, 0))
@@ -57,46 +58,48 @@ def bowl(mouth, blink):
     def S(box):
         return [v * s for v in box]
 
+    def P(pts):
+        return [(x * s, y * s) for x, y in pts]
+
     w = 5 * s
-    d.rounded_rectangle(S([122, 276, 238, 316]), 12 * s, fill=BOWL_SHADE, outline=LINE, width=w)   # foot
-    d.ellipse(S([44, 22, 316, 170]), fill=RICE, outline=LINE, width=w)                             # rice heap
-    for x, y, a in ((112, 62, 20), (168, 44, -10), (226, 64, 30), (140, 96, -25),
-                    (200, 90, 15), (250, 106, -20), (96, 110, 10)):                                # grains
-        g = Image.new("RGBA", (26 * s, 14 * s), (0, 0, 0, 0))
-        ImageDraw.Draw(g).ellipse([0, 0, 26 * s - 1, 14 * s - 1], fill=RICE_SHADE)
-        g = g.rotate(a, expand=True, resample=Image.BICUBIC)
-        im.alpha_composite(g, (x * s - g.width // 2, y * s - g.height // 2))
-    d.chord(S([18, -44, 342, 292]), 0, 180, fill=BOWL, outline=LINE, width=w)                       # bowl
-    d.rounded_rectangle(S([12, 114, 348, 138]), 12 * s, fill=BOWL, outline=LINE, width=w)          # rim
-    d.arc(S([52, -6, 308, 262]), 28, 152, fill=BLUE, width=9 * s)                                   # blue band
-    for k in range(5):                                                                              # dots on band
-        x = 108 + k * 36
-        d.ellipse(S([x - 6, 248 - abs(k - 2) * 9, x + 6, 260 - abs(k - 2) * 9]), fill=BLUE)
-    d.ellipse(S([84, 196, 116, 216]), fill=CHEEK)                                                   # cheeks
-    d.ellipse(S([244, 196, 276, 216]), fill=CHEEK)
-    for cx in (132, 228):                                                                           # eyes
+    for x0 in (95, 225):                                                                       # legs
+        d.rounded_rectangle(S([x0, 270, x0 + 40, 320]), 12 * s, fill=SKIN_DARK, outline=LINE, width=w)
+    d.polygon(P([(78, 140), (84, 76), (138, 112)]), fill=SKIN_DARK, outline=LINE, width=w)    # ears
+    d.polygon(P([(222, 112), (276, 76), (282, 140)]), fill=SKIN_DARK, outline=LINE, width=w)
+    d.ellipse(S([30, 96, 330, 308]), fill=SKIN, outline=LINE, width=w)                        # body
+    for box in ([104, 4, 166, 64], [146, 0, 214, 60], [194, 4, 256, 64]):                      # chef's hat puffs
+        d.ellipse(S(box), fill=HAT, outline=LINE, width=w)
+    d.rounded_rectangle(S([116, 40, 244, 104]), 10 * s, fill=HAT, outline=LINE, width=w)      # hat band
+    d.line(S([150, 58, 150, 96]), fill=HAT_SHADE, width=4 * s)                                 # hat pleats
+    d.line(S([210, 58, 210, 96]), fill=HAT_SHADE, width=4 * s)
+    d.ellipse(S([82, 200, 114, 222]), fill=CHEEK)                                              # cheeks
+    d.ellipse(S([246, 200, 278, 222]), fill=CHEEK)
+    for cx in (128, 232):                                                                      # eyes
         if blink:
-            d.line(S([cx - 13, 176, cx + 13, 176]), fill=EYE, width=6 * s)
+            d.line(S([cx - 13, 166, cx + 13, 166]), fill=DEEP, width=6 * s)
         else:
-            d.ellipse(S([cx - 13, 159, cx + 13, 191]), fill=EYE)
-            d.ellipse(S([cx - 6, 164, cx + 2, 172]), fill=(255, 255, 255))
-    if mouth == 0:                                                                                  # mouth
-        d.arc(S([156, 188, 204, 222]), 20, 160, fill=MOUTH_IN, width=6 * s)
+            d.ellipse(S([cx - 13, 150, cx + 13, 182]), fill=EYE)
+            d.ellipse(S([cx - 6, 155, cx + 2, 163]), fill=(255, 255, 255))
+    d.ellipse(S([140, 176, 220, 222]), fill=SKIN_DARK, outline=LINE, width=4 * s)             # snout
+    d.ellipse(S([158, 191, 172, 207]), fill=DEEP)
+    d.ellipse(S([188, 191, 202, 207]), fill=DEEP)
+    if mouth == 0:                                                                             # mouth
+        d.arc(S([158, 216, 202, 246]), 20, 160, fill=DEEP, width=6 * s)
     else:
-        h = [0, 12, 22, 32][mouth]
-        d.ellipse(S([160, 202, 200, 202 + h]), fill=MOUTH_IN)
-        d.ellipse(S([170, 202 + h * 0.45, 190, 202 + h * 0.95]), fill=TONGUE)
-    for x in (150, 186, 222):                                                                       # steam
-        d.arc(S([x - 10, -2, x + 10, 22]), 100, 260, fill=(255, 255, 255, 200), width=4 * s)
+        h = [0, 10, 18, 26][mouth]
+        d.ellipse(S([162, 230, 198, 230 + h]), fill=DEEP)
+        d.ellipse(S([171, 230 + h * 0.45, 189, 230 + h * 0.95]), fill=TONGUE)
+    d.polygon(P([(120, 262), (240, 262), (180, 300)]), fill=SCARF, outline=SCARF_DARK, width=3 * s)  # scarf
+    d.ellipse(S([168, 256, 192, 276]), fill=SCARF_DARK)                                        # scarf knot
     im = im.resize((360, 340), Image.LANCZOS)
-    _bowls[key] = im
+    _chefs[key] = im
     return im
 
 
-mc.pig = bowl
+mc.pig = chef_pig
 
-# Food instead of coins: floating in the background, and an egg dropping into the bowl.
-FOOD_BITS = {36: "🌶️", 48: "🍋", 60: "🥥", 64: "🍳"}
+# Food instead of coins floating in the background; a star "ding" lands on หมูเชฟ each scene.
+FOOD_BITS = {36: "🌶️", 48: "🍋", 60: "🥥", 64: "⭐"}
 
 
 @lru_cache(None)
@@ -117,10 +120,10 @@ def to_scenes(data):
                "big": (s["headline"].strip(), None),
                "lines": [(s["bubble"].strip(), s["speech"].strip())]}
               for s in data["scenes"]]
-    scenes.append({"title": data["title"], "emoji": "🍚",
+    scenes.append({"title": data["title"], "emoji": "🍳",
                    "big": ("เรื่องอาหารไทยสนุก ๆ", "กดติดตามไว้ ไม่พลาดเรื่องใหม่"),
-                   "lines": [("กดติดตามน้องข้าวหอมนะ",
-                              "ถ้าชอบเรื่องอาหารแบบนี้ กดติดตามน้องข้าวหอมไว้นะคะ แล้วมาฟังเรื่องใหม่กันค่ะ")]})
+                   "lines": [("กดติดตามหมูเชฟนะ",
+                              "ถ้าชอบเรื่องอาหารแบบนี้ กดติดตามหมูเชฟไว้นะคะ แล้วมาฟังเรื่องใหม่กันค่ะ")]})
     return scenes
 
 
@@ -134,7 +137,7 @@ def main():
     mc.build_clip(to_scenes(data))
 
     tags = [t if t.startswith("#") else "#" + t for t in data["hashtags"]]
-    for t in ("#น้องข้าวหอม", "#เรื่องอาหาร"):
+    for t in ("#หมูเชฟ", "#เรื่องอาหาร"):
         if t not in tags:
             tags.append(t)
     caption = f"{data['caption'].strip()}\n{' '.join(t.replace(' ', '') for t in tags)}"
