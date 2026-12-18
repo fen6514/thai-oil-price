@@ -2,8 +2,10 @@ name: TikTok post
 
 # Mon/Wed/Fri 18:00 Bangkok: send a draft to each TikTok account's inbox (captions come to my LINE).
 #  - money account: money fact and 3D town take turns (the 3D clip is filmed at 16:30 on its days)
-#  - food account: the food clip made at 17:00
-# Can also be run by hand.
+#  - food account: sent by the "TikTok food clip" workflow right after it makes the clip
+#    (scheduled runs here only do the money account; choose food/both by hand if needed)
+# GitHub sometimes starts scheduled runs hours late; a late run skips an account that
+# already got its draft for the latest posting day (e.g. sent by hand). Can also be run by hand.
 on:
   schedule:
     - cron: "0 11 * * 1,3,5"   # 18:00 Bangkok time, Monday, Wednesday, Friday
@@ -69,14 +71,15 @@ jobs:
           MODE: ${{ inputs.mode || 'sandbox' }}
           CLIP: ${{ inputs.clip || 'auto' }}
           PRIVACY: ${{ inputs.privacy || 'SELF_ONLY' }}
+          SKIP: ${{ github.event_name == 'schedule' && '--skip-if-sent' || '' }}
         run: |
           if [ "$HOW" = "draft" ]; then
-            python finance-report/tiktok_post.py draft --account money --mode "$MODE" --clip "$CLIP"
+            python finance-report/tiktok_post.py draft --account money --mode "$MODE" --clip "$CLIP" $SKIP
           else
-            python finance-report/tiktok_post.py post --account money --mode "$MODE" --clip "$CLIP" --privacy "$PRIVACY"
+            python finance-report/tiktok_post.py post --account money --mode "$MODE" --clip "$CLIP" --privacy "$PRIVACY" $SKIP
           fi
       - name: Food account
-        if: ${{ !cancelled() && (inputs.account || 'both') != 'money' }}   # still runs if the money one failed
+        if: ${{ !cancelled() && github.event_name != 'schedule' && (inputs.account || 'both') != 'money' }}   # still runs if the money one failed
         env:
           HOW: ${{ inputs.how || 'draft' }}
           MODE: ${{ inputs.mode || 'sandbox' }}

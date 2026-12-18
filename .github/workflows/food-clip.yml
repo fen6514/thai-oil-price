@@ -1,19 +1,21 @@
 name: TikTok food clip
 
-# Mon/Wed/Fri 17:00 Bangkok: น้องข้าวหอม tells one Thai food fact (from data/food_facts.json).
-# The "TikTok post" workflow sends it to the food account's TikTok inbox at 18:00.
+# Mon/Wed/Fri 17:00 Bangkok: หมูเชฟ tells one Thai food fact (from data/food_facts.json),
+# then the clip goes straight to the food account's TikTok inbox as a draft (caption to my LINE).
+# GitHub sometimes starts scheduled runs hours late; if today's food draft was already
+# sent (e.g. by hand), the late run does nothing.
 on:
   schedule:
     - cron: "0 10 * * 1,3,5"   # 17:00 Bangkok time, Monday, Wednesday, Friday
   workflow_dispatch:
     inputs:
       preview:
-        description: "Make the clip only (don't save the topic as used)"
+        description: "Make the clip only (don't send it to TikTok, don't save the topic as used)"
         type: boolean
         default: false
 
 permissions:
-  contents: write   # to put the clip on the "food-clips" branch and save used topics
+  contents: write   # food-clips branch, used topics, encrypted TikTok login
 
 concurrency:
   group: repo-push
@@ -23,12 +25,30 @@ jobs:
   clip:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      TIKTOK_SECRET: ${{ secrets.TIKTOK_SANDBOX_SECRET }}
+      FINANCE_LINE_TOKEN: ${{ secrets.FINANCE_LINE_TOKEN }}   # to send the caption to my LINE
+      LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Get the saved (encrypted) logins
+        run: |
+          pip install --quiet cryptography
+          mkdir -p tt-store
+          if git fetch -q --depth 1 origin tiktok-store 2>/dev/null; then git archive FETCH_HEAD | tar -x -C tt-store; fi
+      - name: Late scheduled run? Skip if today's food draft was already sent
+        id: turn
+        run: |
+          GO=true
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            python -c "import sys; sys.argv=['x']; import importlib.util as u; s=u.spec_from_file_location('tp','finance-report/tiktok_post.py'); m=u.module_from_spec(s); s.loader.exec_module(m); m.ACCOUNT='food'; sys.exit(1 if m.already_sent('sandbox') else 0)" || GO=false
+          fi
+          echo "go=$GO" >> "$GITHUB_OUTPUT"
       - name: Install video tools, fonts and libraries
+        if: steps.turn.outputs.go == 'true'
         run: |
           timeout 180 sudo apt-get update -qq || echo "apt update slow - using the old package list"
           sudo apt-get install -y -qq ffmpeg fonts-thai-tlwg fonts-noto-color-emoji libraqm0 libfribidi0 > /dev/null
@@ -38,8 +58,10 @@ jobs:
           done
           pip install --quiet --upgrade pillow matplotlib edge-tts gTTS
       - name: Pick the next food fact and make the clip
+        if: steps.turn.outputs.go == 'true'
         run: python finance-report/make_food_clip.py
       - name: Keep a copy on the run page (download from "Artifacts")
+        if: steps.turn.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: food-clip
@@ -49,6 +71,7 @@ jobs:
             finance-report/food-out/caption.txt
           retention-days: 7
       - name: Put the clip on the "food-clips" branch (only the latest clip is kept)
+        if: steps.turn.outputs.go == 'true'
         run: |
           cd finance-report/food-out
           VIDEO=$(python -c "import json;print(json.load(open('meta.json'))['video'])")
@@ -63,7 +86,7 @@ jobs:
           git add . && git commit -q -m "Latest food clip"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" food-clips
       - name: Remember the topic (so it isn't repeated)
-        if: ${{ !inputs.preview }}
+        if: ${{ steps.turn.outputs.go == 'true' && !inputs.preview }}
         run: |
           git config user.name "tiktok-clip-bot"
           git config user.email "actions@users.noreply.github.com"
@@ -71,3 +94,18 @@ jobs:
           git diff --cached --quiet || git commit -m "Food topic used"
           git pull --rebase --quiet
           git push
+      - name: Send it to the food account's TikTok inbox
+        if: ${{ steps.turn.outputs.go == 'true' && !inputs.preview }}
+        run: |
+          sleep 20   # let the new clip appear on raw.githubusercontent.com
+          python finance-report/tiktok_post.py draft --account food --mode sandbox --clip auto
+      - name: Save the renewed encrypted login
+        if: ${{ always() && steps.turn.outputs.go == 'true' && !inputs.preview }}
+        run: |
+          cd tt-store
+          [ -n "$(ls -A)" ] || exit 0
+          git init -q -b tiktok-store
+          git config user.name "tiktok-poster-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -q -m "Renew encrypted TikTok login"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" tiktok-store
