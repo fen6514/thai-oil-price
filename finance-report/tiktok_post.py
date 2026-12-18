@@ -167,6 +167,36 @@ def bkk_today():
     return (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=7)).date()
 
 
+def last_slot():
+    """The most recent posting day (Mon/Wed/Fri) up to today, Bangkok time.
+    GitHub sometimes starts scheduled runs hours late, even after midnight."""
+    import datetime as dt
+    day = bkk_today()
+    while day.weekday() not in (0, 2, 4):
+        day -= dt.timedelta(days=1)
+    return day
+
+
+def sent_file(mode: str) -> Path:
+    return STORE / f"sent-{mode}-{ACCOUNT}.txt"
+
+
+def already_sent(mode: str) -> bool:
+    """True if this account already got its draft for the latest posting day
+    (e.g. it was sent by hand while GitHub's schedule was running late)."""
+    p = sent_file(mode)
+    last = p.read_text().strip() if p.exists() else ""
+    if last and last >= last_slot().isoformat():
+        print(f"⏭️  The {ACCOUNT} account already got its draft on {last} – not sending it twice.")
+        return True
+    return False
+
+
+def mark_sent(mode: str) -> None:
+    STORE.mkdir(parents=True, exist_ok=True)
+    sent_file(mode).write_text(bkk_today().isoformat())
+
+
 def todays_clip() -> str:
     """Posting days are Mon/Wed/Fri. Posts take turns: money fact, 3D town, money fact, 3D town...
     (counted from Monday 30 Nov 2026, so Mon 7 Dec 2026 is the first 3D town day)."""
@@ -293,6 +323,7 @@ def draft(mode: str, clip: str) -> None:
         print(f"   status: {s}")
         if s in ("SEND_TO_USER_INBOX", "PUBLISH_COMPLETE"):
             print("✅ Draft is in your TikTok inbox – open the TikTok app to post it.")
+            mark_sent(mode)
             line_caption(clip, caption)
             return
         if s == "FAILED":
@@ -343,6 +374,7 @@ def post(mode: str, clip: str, privacy: str) -> None:
         print(f"   status: {s}")
         if s == "PUBLISH_COMPLETE":
             print(f"✅ Posted to TikTok ({privacy}).")
+            mark_sent(mode)
             return
         if s == "FAILED":
             sys.exit(f"❌ TikTok could not publish the video: {st.get('fail_reason')}")
@@ -354,6 +386,8 @@ def main() -> None:
     ap.add_argument("command", choices=["connect", "post", "draft", "which"])
     ap.add_argument("--mode", choices=list(CLIENT_KEYS), default="sandbox")
     ap.add_argument("--account", choices=list(ACCOUNTS), default="money")
+    ap.add_argument("--skip-if-sent", action="store_true",
+                    help="scheduled runs: do nothing if this account already got today's draft")
     ap.add_argument("--code", default=os.environ.get("TIKTOK_CODE", ""))
     ap.add_argument("--clip", choices=list(CLIPS) + ["auto"], default="money-fact")
     ap.add_argument("--privacy", default="SELF_ONLY",
@@ -365,6 +399,8 @@ def main() -> None:
         print(todays_clip())
         return
     if a.command in ("post", "draft"):
+        if a.skip_if_sent and already_sent(a.mode):
+            return
         a.clip = resolve_clip(a.clip)
     if a.command == "connect":
         if not a.code:
