@@ -1,0 +1,26 @@
+[
+ {"title": "เพื่อนสนิทของฉันเป็น NPC",
+  "caption": "เพื่อนสนิทของฉันเป็น NPC... แต่เธอจำฉันได้ทุกครั้ง 🥹💗\n#เรื่องสั้น #NPC #เกม #อนิเมชัน #ซึ้ง",
+  "seed": 5,
+  "cast": {
+   "me":  {"name": "ฉัน", "label": [120, 210, 255], "voice": "th-TH-NiwatNeural", "pitch": 0.84,
+           "skin": [238, 192, 152], "hair": [92, 58, 36], "style": "cap", "cap": [40, 90, 200],
+           "top": [214, 58, 72], "pants": [42, 46, 78], "x": -0.85},
+   "nun": {"name": "นุ่น (NPC)", "label": [255, 150, 200], "voice": "th-TH-PremwadeeNeural", "pitch": 1.08,
+           "skin": [244, 204, 170], "hair": [34, 26, 44], "style": "long", "clip": [255, 110, 170],
+           "top": [108, 206, 170], "apron": [250, 250, 245], "pants": [70, 64, 104], "marker": true, "x": 0.85}
+  },
+  "lines": [
+   {"who": "me",  "text": "เพื่อนสนิทของฉัน พูดประโยคเดิมทุกครั้งที่ฉันเข้าเกม", "shot": "follow_me", "tags": ["walkin"]},
+   {"who": "nun", "text": "สวัสดี! ยินดีต้อนรับสู่เมืองนีออนนะ!", "shot": "two", "tags": ["wave", "smile"]},
+   {"who": "me",  "text": "แต่เมื่อวาน เธอพูดไม่เหมือนเดิม", "shot": "close_me", "tags": []},
+   {"who": "nun", "text": "ได้โปรด... อย่าออกไปอีกเลยนะ", "shot": "close_nun", "tags": ["sad"]},
+   {"who": "me",  "text": "ทุกครั้งที่ฉันออกเกม เมืองนี้จะรีเซ็ต", "shot": "wide", "tags": ["reset"]},
+   {"who": "me",  "text": "ทุกคนลืมฉันหมด ยกเว้นเธอ", "shot": "two", "tags": []},
+   {"who": "nun", "text": "ฉันจำได้ทุกรอบเลย แล้วก็แอบทำสิ่งนี้ไว้", "shot": "close_nun", "tags": ["smile"]},
+   {"who": "nun", "text": "ทีละบล็อก ทุกครั้งที่เมืองรีเซ็ต", "shot": "reveal", "tags": ["reveal"], "hold": 2.6},
+   {"who": "nun", "text": "ขอบคุณที่กลับมาทุกครั้งนะ", "shot": "close_nun", "tags": ["turnback", "smile"]},
+   {"who": "me",  "text": "งั้นวันนี้... ฉันจะอยู่ต่ออีกหน่อยนะ", "shot": "close_me", "tags": ["smile"]}
+  ],
+  "ending": {"shot": "end", "tags": ["hearts"], "hold": 3.6}}
+]
