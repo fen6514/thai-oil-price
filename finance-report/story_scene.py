@@ -526,11 +526,14 @@ def view(t):
     e = smooth(p)
     if name.startswith("follow_"):
         x, y, _ = char_pos(name[7:], t)
-        return (x + 1.4, y + 3.8, 1.7), (x, y, 1.45), 35, 5.6
+        # ahead of the walker, on the side away from everyone else (never inside another character)
+        s = -1 if x < 0 else 1
+        return (x + s * 1.5, y + 3.4, 1.7), (x, y, 1.3), 35, 5.6
     if name.startswith("close_"):
         x, y, _ = char_pos(name[6:], t)
         s = -1 if x < 0 else 1
-        return (x - s * (1.5 + 0.15 * p), y - 1.9 + 0.15 * p, 1.85), (x, y, 1.8), 45, 2.0
+        # aim a little below the face so the face sits high and the subtitles stay off it
+        return (x - s * (1.55 + 0.15 * p), y - 2.0 + 0.15 * p, 1.85), (x, y, 1.45), 40, 2.0
     if name == "wide":
         return (7 - 2 * p, -13 - 0.6 * p, 7.5), (0, 3, 1.0), 26, 8
     if name == "reveal":

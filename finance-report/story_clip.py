@@ -228,7 +228,7 @@ def subtitle(text, who, cast):
     probe = ImageDraw.Draw(Image.new("RGB", (1, 1)))
     rows = mc.wrap(probe, text, mc.font(60), 840)[:3]
     body = text_block(rows, 60, (255, 255, 255))
-    name = text_block([cast[who]["name"]], 38, cast[who]["label"], stroke=6)
+    name = text_block([cast[who]["name"]], 50, cast[who]["label"], stroke=8)
     return name, body
 
 
@@ -298,8 +298,8 @@ def video():
                 subs[key] = subtitle(ln["text"], ln["who"], cast)
             name, body = subs[key]
             rise = int(24 * (1 - min(1.0, max(0.0, since) / 0.18)))
-            img.paste(name, (530 - name.width // 2, 1330 + rise), name)
-            img.paste(body, (530 - body.width // 2, 1385 + rise), body)
+            img.paste(name, (530 - name.width // 2, 1400 + rise), name)
+            img.paste(body, (530 - body.width // 2, 1465 + rise), body)
         if t > total - 0.8:   # fade out
             img = Image.blend(img, Image.new("RGB", img.size, (0, 0, 0)), min(1.0, (t - total + 0.8) / 0.8))
         if i in stills or i == cover_i:
