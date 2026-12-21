@@ -26,7 +26,16 @@ permissions:
 
 env:
   PARTS: 20
-  BLENDER_URL: https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz
+  # Blender download: official site first, then two mirrors, each tried a few times
+  GET_BLENDER: |
+    set -e
+    F=Blender4.2/blender-4.2.3-linux-x64.tar.xz
+    for base in https://download.blender.org/release https://ftp.nluug.nl/pub/graphics/blender/release https://mirrors.ocf.berkeley.edu/blender/release; do
+      if curl -sSfL --retry 3 --retry-delay 15 --retry-all-errors -o blender.tar.xz "$base/$F"; then break; fi
+      echo "download from $base failed - trying the next place"; rm -f blender.tar.xz
+    done
+    [ -s blender.tar.xz ] || { echo "could not download Blender"; exit 1; }
+    tar -xf blender.tar.xz && rm -rf blender-app && mv blender-4.2.3-linux-x64 blender-app && rm blender.tar.xz
 
 jobs:
   turn:   # scheduled runs: skip everything if today's food draft was already sent
@@ -65,6 +74,15 @@ jobs:
           pip install --quiet --upgrade pillow matplotlib edge-tts gTTS
       - name: Pick the next food fact, record the voices and music
         run: python finance-report/food_story.py voice
+      - name: Blender kept from an earlier run?
+        id: blender
+        uses: actions/cache@v4
+        with:
+          path: blender-app
+          key: blender-4.2.3-linux
+      - name: Download Blender once (the film computers copy it from GitHub's cache)
+        if: steps.blender.outputs.cache-hit != 'true'
+        run: bash -c "$GET_BLENDER"
       - uses: actions/upload-artifact@v4
         with:
           name: voice
@@ -78,6 +96,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
+      fail-fast: false   # one part having trouble doesn't stop the others
       matrix:
         part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
@@ -86,12 +105,17 @@ jobs:
         with:
           name: voice
           path: finance-report/food-out
+      - name: Get Blender from GitHub's cache
+        id: blender
+        uses: actions/cache/restore@v4
+        with:
+          path: blender-app
+          key: blender-4.2.3-linux
       - name: Install Blender (free 3D program)
         run: |
           timeout 180 sudo apt-get update -qq || echo "package list update too slow - using the existing list"
           sudo apt-get install -y -qq libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libxext6 libx11-6 libgl1 libsm6 libegl1 > /dev/null
-          curl -sSfL -o blender.tar.xz "$BLENDER_URL"
-          tar -xf blender.tar.xz && mv blender-4.2.3-linux-x64 blender-app && rm blender.tar.xz
+          [ -x blender-app/blender ] || bash -c "$GET_BLENDER"
       - name: Film part ${{ matrix.part }}
         run: |
           ./blender-app/blender -b --factory-startup -noaudio -P finance-report/food_scene.py -- finance-report/food-out --part ${{ matrix.part }} --parts $PARTS | grep -v "^Fra:" | grep -v "^Saved:" || true
