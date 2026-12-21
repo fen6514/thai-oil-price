@@ -9,6 +9,8 @@ name: TikTok post
 on:
   schedule:
     - cron: "0 11 * * 1,3,5"   # 18:00 Bangkok time, Monday, Wednesday, Friday
+    - cron: "30 13 * * 1,3,5"  # backup 20:30 - does nothing if today's money draft was already sent
+    - cron: "30 15 * * 1,3,5"  # backup 22:30 - same
   workflow_dispatch:
     inputs:
       account:

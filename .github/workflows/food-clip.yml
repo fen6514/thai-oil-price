@@ -7,6 +7,8 @@ name: TikTok food clip
 on:
   schedule:
     - cron: "0 10 * * 1,3,5"   # 17:00 Bangkok time, Monday, Wednesday, Friday
+    - cron: "0 13 * * 1,3,5"   # backup 20:00 - does nothing if today's food draft was already sent
+    - cron: "0 15 * * 1,3,5"   # backup 22:00 - same
   workflow_dispatch:
     inputs:
       preview:
