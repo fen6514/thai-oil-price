@@ -31,6 +31,11 @@ mc.CLIP_BRANCH = "story-clips"
 FPS = 24
 SR = mc.SR
 LEAD = 0.7
+NAME = "story"     # file names on the clip branch: story-<date>.mp4
+OVERLAY = None     # optional extra drawing on each frame: OVERLAY(img, t, timeline) -> img
+# background music chords (A minor - F - C - G: gentle and a bit sad) and how long each lasts
+CHORDS = [(220.0, 261.6, 329.6), (174.6, 220.0, 261.6), (261.6, 329.6, 392.0), (196.0, 246.9, 293.7)]
+CHORD_SECONDS = 4.0
 STORIES = HERE / "data" / "world_stories.json"
 HISTORY = HERE / "data" / "world_history.json"
 
@@ -76,7 +81,11 @@ def effect(audio, kind, t):
         for k in range(4):
             at = t + 0.08 + k * 0.11
             mix(audio, at, [rnd.randint(-3500, 3500) for _ in range(int(0.04 * SR))])
-    elif kind == "reveal":   # rising sparkle
+    elif kind == "cook":     # sizzle in the wok + a whoosh of flame
+        n = int(1.4 * SR)
+        mix(audio, t + 0.2, [int(rnd.randint(-2600, 2600) * min(1.0, i / 2000) * (1 - i / n)) for i in range(n)])
+        tone(audio, t + 0.3, 0.5, 160, 320, 3000, 3)
+    elif kind in ("reveal", "serve"):   # rising sparkle
         for k, f in enumerate((523, 659, 784, 1046, 1318, 1568)):
             tone(audio, t + 0.25 + k * 0.16, 0.5, f, f, 3600, 4.5)
     elif kind == "hearts":   # warm chime
@@ -88,8 +97,8 @@ def effect(audio, kind, t):
 
 def music(audio, length):
     """Soft background pad: slow chords (A minor - F - C - G), quiet under the voices."""
-    chords = [(220.0, 261.6, 329.6), (174.6, 220.0, 261.6), (261.6, 329.6, 392.0), (196.0, 246.9, 293.7)]
-    per = 4.0
+    chords = CHORDS
+    per = CHORD_SECONDS
     n = int(length * SR)
     if n > len(audio):
         audio.extend([0] * (n - len(audio)))
@@ -154,7 +163,7 @@ def voice():
         end = len(audio) / SR
         audio.extend([0] * int((0.45 + ln.get("hold", 0)) * SR))
         out_lines.append({"who": ln["who"], "text": ln["text"], "start": start, "end": end,
-                          "tags": ln.get("tags", [])})
+                          "tags": ln.get("tags", []), **({"card": ln["card"]} if "card" in ln else {})})
         events += [{"type": tag, "t": start} for tag in ln.get("tags", [])]
         shots.append({"shot": ln["shot"], "t": 0.0 if k == 0 else max(0.0, start - 0.12)})
         # mouth opening per video frame while this character speaks
@@ -290,6 +299,8 @@ def video():
                 sp = sp.copy()
                 sp.putalpha(sp.getchannel("A").point(lambda v: int(v * a)))
             img.paste(sp, (530 - sp.width // 2, 330 - sp.height // 2), sp)
+        if OVERLAY is not None:
+            img = OVERLAY(img, t, tl)
         # who is talking + what they say
         ln, since = current_line(lines, t)
         if ln:
@@ -318,7 +329,7 @@ def video():
     sheet.save(mc.OUT / "frames.jpg", quality=85)
 
     stamp = datetime.now(mc.sf.BKK).strftime("%Y-%m-%d-%H%M")
-    meta = {"video": f"story-{stamp}.mp4", "cover": f"story-cover-{stamp}.jpg", "caption": tl["caption"],
+    meta = {"video": f"{NAME}-{stamp}.mp4", "cover": f"{NAME}-cover-{stamp}.jpg", "caption": tl["caption"],
             "date": stamp[:10], "story": tl["story"], "title": tl["title"]}
     (mc.OUT / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     (mc.OUT / "caption.txt").write_text(tl["caption"], encoding="utf-8")
