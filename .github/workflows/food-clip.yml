@@ -1,12 +1,13 @@
 name: TikTok food clip
 
-# Mon/Wed/Fri 17:00 Bangkok: หมูเชฟ tells one Thai food fact (from data/food_facts.json),
-# then the clip goes straight to the food account's TikTok inbox as a draft (caption to my LINE).
-# GitHub sometimes starts scheduled runs hours late; if today's food draft was already
-# sent (e.g. by hand), the late run does nothing.
+# Mon/Wed/Fri: a 3D cartoon at หมูเชฟ's night-market stall telling one Thai food fact
+# (from data/food_facts.json), then the clip goes straight to the food account's TikTok inbox
+# as a draft (caption to my LINE). Takes ~25 min: voices -> 20 computers film at the same time
+# -> subtitles, fact cards, sound. GitHub sometimes starts scheduled runs late or not at all,
+# so there are backup times; a run does nothing if today's food draft was already sent.
 on:
   schedule:
-    - cron: "0 10 * * 1,3,5"   # 17:00 Bangkok time, Monday, Wednesday, Friday
+    - cron: "0 9 * * 1,3,5"    # 16:00 Bangkok time, Monday, Wednesday, Friday (draft ready ~16:30)
     - cron: "0 13 * * 1,3,5"   # backup 20:00 - does nothing if today's food draft was already sent
     - cron: "0 15 * * 1,3,5"   # backup 22:00 - same
   workflow_dispatch:
@@ -15,18 +16,99 @@ on:
         description: "Make the clip only (don't send it to TikTok, don't save the topic as used)"
         type: boolean
         default: false
+      line_video:
+        description: "Also send the video itself to my LINE"
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # food-clips branch, used topics, encrypted TikTok login
 
-concurrency:
-  group: repo-push
-  cancel-in-progress: false
+env:
+  PARTS: 20
+  BLENDER_URL: https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz
 
 jobs:
-  clip:
+  turn:   # scheduled runs: skip everything if today's food draft was already sent
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: check
+        run: |
+          GO=true
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            pip install --quiet cryptography
+            mkdir -p tt-store
+            if git fetch -q --depth 1 origin tiktok-store 2>/dev/null; then git archive FETCH_HEAD | tar -x -C tt-store; fi
+            python -c "import sys; sys.argv=['x']; import importlib.util as u; s=u.spec_from_file_location('tp','finance-report/tiktok_post.py'); m=u.module_from_spec(s); s.loader.exec_module(m); m.ACCOUNT='food'; sys.exit(1 if m.already_sent('sandbox') else 0)" || GO=false
+          fi
+          echo "go=$GO" >> "$GITHUB_OUTPUT"
+
+  voice:
+    needs: turn
+    if: needs.turn.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: |
+          timeout 180 sudo apt-get update -qq || echo "package list update too slow - using the existing list"
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install --quiet --upgrade pillow matplotlib edge-tts gTTS
+      - name: Pick the next food fact, record the voices and music
+        run: python finance-report/food_story.py voice
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice
+          path: |
+            finance-report/food-out/voice.wav
+            finance-report/food-out/timeline.json
+          retention-days: 1
+
+  film:
+    needs: voice
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: voice
+          path: finance-report/food-out
+      - name: Install Blender (free 3D program)
+        run: |
+          timeout 180 sudo apt-get update -qq || echo "package list update too slow - using the existing list"
+          sudo apt-get install -y -qq libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libxext6 libx11-6 libgl1 libsm6 libegl1 > /dev/null
+          curl -sSfL -o blender.tar.xz "$BLENDER_URL"
+          tar -xf blender.tar.xz && mv blender-4.2.3-linux-x64 blender-app && rm blender.tar.xz
+      - name: Film part ${{ matrix.part }}
+        run: |
+          ./blender-app/blender -b --factory-startup -noaudio -P finance-report/food_scene.py -- finance-report/food-out --part ${{ matrix.part }} --parts $PARTS | grep -v "^Fra:" | grep -v "^Saved:" || true
+          ls finance-report/food-out/render | wc -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.part }}
+          path: finance-report/food-out/render
+          retention-days: 1
+
+  finish:
+    needs: film
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    concurrency:
+      group: repo-push
+      cancel-in-progress: false
     env:
       TIKTOK_SECRET: ${{ secrets.TIKTOK_SANDBOX_SECRET }}
       FINANCE_LINE_TOKEN: ${{ secrets.FINANCE_LINE_TOKEN }}   # to send the caption to my LINE
@@ -36,34 +118,43 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install tools and fonts
+        run: |
+          timeout 180 sudo apt-get update -qq || echo "package list update too slow - using the existing list"
+          sudo apt-get install -y -qq ffmpeg fonts-thai-tlwg fonts-noto-color-emoji libraqm0 libfribidi0 > /dev/null
+          mkdir -p finance-report/fonts
+          for f in Kanit-SemiBold Kanit-Regular; do
+            curl -sSfL -o "finance-report/fonts/$f.ttf" "https://github.com/google/fonts/raw/main/ofl/kanit/$f.ttf" || echo "could not download $f"
+          done
+          pip install --quiet --upgrade pillow matplotlib cryptography
       - name: Get the saved (encrypted) logins
         run: |
-          pip install --quiet cryptography
           mkdir -p tt-store
           if git fetch -q --depth 1 origin tiktok-store 2>/dev/null; then git archive FETCH_HEAD | tar -x -C tt-store; fi
-      - name: Late scheduled run? Skip if today's food draft was already sent
-        id: turn
+      - name: Sent meanwhile by another run? Then stop here
+        id: again
         run: |
           GO=true
           if [ "${{ github.event_name }}" = "schedule" ]; then
             python -c "import sys; sys.argv=['x']; import importlib.util as u; s=u.spec_from_file_location('tp','finance-report/tiktok_post.py'); m=u.module_from_spec(s); s.loader.exec_module(m); m.ACCOUNT='food'; sys.exit(1 if m.already_sent('sandbox') else 0)" || GO=false
           fi
           echo "go=$GO" >> "$GITHUB_OUTPUT"
-      - name: Install video tools, fonts and libraries
-        if: steps.turn.outputs.go == 'true'
-        run: |
-          timeout 180 sudo apt-get update -qq || echo "apt update slow - using the old package list"
-          sudo apt-get install -y -qq ffmpeg fonts-thai-tlwg fonts-noto-color-emoji libraqm0 libfribidi0 > /dev/null
-          mkdir -p finance-report/fonts
-          for f in Kanit-SemiBold Kanit-Regular; do
-            curl -sSfL -o "finance-report/fonts/$f.ttf" "https://github.com/google/fonts/raw/main/ofl/kanit/$f.ttf" || echo "could not download $f"
-          done
-          pip install --quiet --upgrade pillow matplotlib edge-tts gTTS
-      - name: Pick the next food fact and make the clip
-        if: steps.turn.outputs.go == 'true'
-        run: python finance-report/make_food_clip.py
+      - uses: actions/download-artifact@v4
+        if: steps.again.outputs.go == 'true'
+        with:
+          name: voice
+          path: finance-report/food-out
+      - uses: actions/download-artifact@v4
+        if: steps.again.outputs.go == 'true'
+        with:
+          pattern: frames-*
+          merge-multiple: true
+          path: finance-report/food-out/render
+      - name: Add subtitles, fact cards and sound
+        if: steps.again.outputs.go == 'true'
+        run: python finance-report/food_story.py video
       - name: Keep a copy on the run page (download from "Artifacts")
-        if: steps.turn.outputs.go == 'true'
+        if: steps.again.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: food-clip
@@ -73,14 +164,14 @@ jobs:
             finance-report/food-out/caption.txt
           retention-days: 7
       - name: Put the clip on the "food-clips" branch (only the latest clip is kept)
-        if: steps.turn.outputs.go == 'true'
+        if: steps.again.outputs.go == 'true'
         run: |
           cd finance-report/food-out
           VIDEO=$(python -c "import json;print(json.load(open('meta.json'))['video'])")
           COVER=$(python -c "import json;print(json.load(open('meta.json'))['cover'])")
           mkdir publish && cp clip.mp4 "publish/$VIDEO" && cp cover.jpg "publish/$COVER"
           cp clip.mp4 publish/latest.mp4 && cp caption.txt publish/caption.txt && cp meta.json publish/meta.json
-          cp frames.jpg publish/frames.jpg && cp script.json publish/script.json
+          cp frames.jpg publish/frames.jpg
           cd publish
           git init -q -b food-clips
           git config user.name "tiktok-clip-bot"
@@ -88,21 +179,27 @@ jobs:
           git add . && git commit -q -m "Latest food clip"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" food-clips
       - name: Remember the topic (so it isn't repeated)
-        if: ${{ steps.turn.outputs.go == 'true' && !inputs.preview }}
+        if: ${{ steps.again.outputs.go == 'true' && !inputs.preview }}
         run: |
+          python finance-report/food_story.py advance
           git config user.name "tiktok-clip-bot"
           git config user.email "actions@users.noreply.github.com"
           git add finance-report/data/food_history.json
-          git diff --cached --quiet || git commit -m "Food topic used"
+          git diff --cached --quiet || git commit -q -m "Food topic used"
           git pull --rebase --quiet
-          git push
+          git push -q
       - name: Send it to the food account's TikTok inbox
-        if: ${{ steps.turn.outputs.go == 'true' && !inputs.preview }}
+        if: ${{ steps.again.outputs.go == 'true' && !inputs.preview }}
         run: |
           sleep 20   # let the new clip appear on raw.githubusercontent.com
           python finance-report/tiktok_post.py draft --account food --mode sandbox --clip auto
+      - name: Send the video to my LINE
+        if: ${{ steps.again.outputs.go == 'true' && inputs.line_video }}
+        run: |
+          sleep 10
+          python finance-report/food_story.py --send
       - name: Save the renewed encrypted login
-        if: ${{ always() && steps.turn.outputs.go == 'true' && !inputs.preview }}
+        if: ${{ always() && steps.again.outputs.go == 'true' && !inputs.preview }}
         run: |
           cd tt-store
           [ -n "$(ls -A)" ] || exit 0
