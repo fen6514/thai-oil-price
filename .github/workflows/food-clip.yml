@@ -1,6 +1,6 @@
 name: TikTok food clip
 
-# Mon/Wed/Fri: a 3D cartoon at หมูเชฟ's night-market stall telling one Thai food fact
+# Mon/Wed/Fri: a 3D cartoon where หมูเชฟ tells one Thai food fact - each time another place, camera style, guest and story style
 # (from data/food_facts.json), then the clip goes straight to the food account's TikTok inbox
 # as a draft (caption to my LINE). Takes ~25 min: voices -> 20 computers film at the same time
 # -> subtitles, fact cards, sound. GitHub sometimes starts scheduled runs late or not at all,
@@ -69,9 +69,9 @@ jobs:
           python-version: "3.12"
       - name: Install tools
         run: |
-          timeout 180 sudo apt-get update -qq || echo "package list update too slow - using the existing list"
-          sudo apt-get install -y -qq ffmpeg > /dev/null
-          pip install --quiet --upgrade pillow matplotlib edge-tts gTTS
+          sudo timeout -k 10 120 apt-get update -qq || echo "package list update too slow - using the existing list"
+          ok=; for try in 1 2 3; do sudo timeout -k 10 240 apt-get install -y -qq ffmpeg > /dev/null && ok=1 && break; echo "install stuck - trying again"; sudo dpkg --configure -a || true; done; [ -n "$ok" ]
+          pip install --quiet --upgrade pillow matplotlib edge-tts gTTS pythainlp
       - name: Pick the next food fact, record the voices and music
         run: python finance-report/food_story.py voice
       - name: Blender kept from an earlier run?
@@ -113,8 +113,8 @@ jobs:
           key: blender-4.2.3-linux
       - name: Install Blender (free 3D program)
         run: |
-          timeout 180 sudo apt-get update -qq || echo "package list update too slow - using the existing list"
-          sudo apt-get install -y -qq libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libxext6 libx11-6 libgl1 libsm6 libegl1 > /dev/null
+          sudo timeout -k 10 120 apt-get update -qq || echo "package list update too slow - using the existing list"
+          ok=; for try in 1 2 3; do sudo timeout -k 10 240 apt-get install -y -qq libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libxext6 libx11-6 libgl1 libsm6 libegl1 > /dev/null && ok=1 && break; echo "install stuck - trying again"; sudo dpkg --configure -a || true; done; [ -n "$ok" ]
           [ -x blender-app/blender ] || bash -c "$GET_BLENDER"
       - name: Film part ${{ matrix.part }}
         run: |
@@ -145,13 +145,13 @@ jobs:
           python-version: "3.12"
       - name: Install tools and fonts
         run: |
-          timeout 180 sudo apt-get update -qq || echo "package list update too slow - using the existing list"
-          sudo apt-get install -y -qq ffmpeg fonts-thai-tlwg fonts-noto-color-emoji libraqm0 libfribidi0 > /dev/null
+          sudo timeout -k 10 120 apt-get update -qq || echo "package list update too slow - using the existing list"
+          ok=; for try in 1 2 3; do sudo timeout -k 10 240 apt-get install -y -qq ffmpeg fonts-thai-tlwg fonts-noto-color-emoji libraqm0 libfribidi0 > /dev/null && ok=1 && break; echo "install stuck - trying again"; sudo dpkg --configure -a || true; done; [ -n "$ok" ]
           mkdir -p finance-report/fonts
           for f in Kanit-SemiBold Kanit-Regular; do
             curl -sSfL -o "finance-report/fonts/$f.ttf" "https://github.com/google/fonts/raw/main/ofl/kanit/$f.ttf" || echo "could not download $f"
           done
-          pip install --quiet --upgrade pillow matplotlib cryptography
+          pip install --quiet --upgrade pillow matplotlib cryptography pythainlp
       - name: Get the saved (encrypted) logins
         run: |
           mkdir -p tt-store

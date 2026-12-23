@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        n: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        n: [1, 2, 3, 5, 9, 13, 14, 15, 16, 17, 18, 19]
     env:
       FOOD_LOOK: ${{ matrix.n }}
     steps:
@@ -31,13 +31,13 @@ jobs:
           fail-on-cache-miss: true
       - name: Install tools and fonts
         run: |
-          timeout 180 sudo apt-get update -qq || echo "package list update too slow - using the existing list"
-          sudo apt-get install -y -qq ffmpeg fonts-thai-tlwg fonts-noto-color-emoji libraqm0 libfribidi0 libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libxext6 libx11-6 libgl1 libsm6 libegl1 > /dev/null
+          sudo timeout -k 10 120 apt-get update -qq || echo "package list update too slow - using the existing list"
+          ok=; for try in 1 2 3; do sudo timeout -k 10 240 apt-get install -y -qq ffmpeg fonts-thai-tlwg fonts-noto-color-emoji libraqm0 libfribidi0 libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libxext6 libx11-6 libgl1 libsm6 libegl1 > /dev/null && ok=1 && break; echo "install stuck - trying again"; sudo dpkg --configure -a || true; done; [ -n "$ok" ]
           mkdir -p finance-report/fonts
           for f in Kanit-SemiBold Kanit-Regular; do
             curl -sSfL -o "finance-report/fonts/$f.ttf" "https://github.com/google/fonts/raw/main/ofl/kanit/$f.ttf" || echo "could not download $f"
           done
-          pip install --quiet --upgrade pillow matplotlib edge-tts gTTS
+          pip install --quiet --upgrade pillow matplotlib edge-tts gTTS pythainlp
       - name: Story and voices
         run: python finance-report/food_story.py voice
       - name: Film 10 stills
