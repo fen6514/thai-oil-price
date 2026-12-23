@@ -1,16 +1,20 @@
 name: TikTok post
 
-# Mon/Wed/Fri 18:00 Bangkok: send a draft to each TikTok account's inbox (captions come to my LINE).
-#  - money account: money fact and 3D town take turns (the 3D clip is filmed at 16:30 on its days)
+# Mon/Wed/Fri: send a draft to each TikTok account's inbox (captions come to my LINE).
+#  - money account: money fact and 3D town take turns. The draft is sent as soon as that day's
+#    clip is finished (workflow_run below); the evening times are only backups
 #  - food account: sent by the "TikTok food clip" workflow right after it makes the clip
 #    (scheduled runs here only do the money account; choose food/both by hand if needed)
 # GitHub sometimes starts scheduled runs hours late; a late run skips an account that
 # already got its draft for the latest posting day (e.g. sent by hand). Can also be run by hand.
 on:
   schedule:
-    - cron: "0 11 * * 1,3,5"   # 18:00 Bangkok time, Monday, Wednesday, Friday
-    - cron: "30 13 * * 1,3,5"  # backup 20:30 - does nothing if today's money draft was already sent
-    - cron: "30 15 * * 1,3,5"  # backup 22:30 - same
+    - cron: "11 11 * * 1,3,5"  # backups 18:11, 20:41, 22:41 Bangkok time, Mon/Wed/Fri -
+    - cron: "41 13 * * 1,3,5"  #   they do nothing if today's money draft was already sent
+    - cron: "41 15 * * 1,3,5"
+  workflow_run:                # starts by itself when one of these finishes
+    workflows: ["TikTok money-fact clip", "TikTok 3D town clip"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       account:
@@ -24,9 +28,9 @@ on:
         options: [auto, money-fact, news, 3d-town]
         default: auto
       how:
-        description: "draft = send to my TikTok inbox, I post it myself (works with a public account). direct = post now (test version: private account only)"
+        description: "check = only show what would happen. draft = send to my TikTok inbox, I post it myself (works with a public account). direct = post now (test version: private account only)"
         type: choice
-        options: [draft, direct]
+        options: [draft, direct, check]
         default: draft
       privacy:
         description: "Only for 'direct': who can see it (test version can only use SELF_ONLY)"
@@ -42,14 +46,16 @@ on:
 permissions:
   contents: write   # to save the renewed ENCRYPTED login on the "tiktok-store" branch
 
-concurrency:
-  group: repo-push
-  cancel-in-progress: false
-
 jobs:
   post:
+    # after a clip: only if it was a scheduled run that worked (not my own tests)
+    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-latest
+    concurrency:
+      group: repo-push
+      cancel-in-progress: false
     env:
+      GH_TOKEN: ${{ github.token }}   # to read the newest clip (the public link can be minutes old)
       TIKTOK_SECRET: ${{ inputs.mode == 'live' && secrets.TIKTOK_CLIENT_SECRET || secrets.TIKTOK_SANDBOX_SECRET }}
       FINANCE_LINE_TOKEN: ${{ secrets.FINANCE_LINE_TOKEN }}   # to send the caption to my LINE
       LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
@@ -73,21 +79,25 @@ jobs:
           MODE: ${{ inputs.mode || 'sandbox' }}
           CLIP: ${{ inputs.clip || 'auto' }}
           PRIVACY: ${{ inputs.privacy || 'SELF_ONLY' }}
-          SKIP: ${{ github.event_name == 'schedule' && '--skip-if-sent' || '' }}
+          SKIP: ${{ github.event_name == 'workflow_run' && '--skip-if-sent --only-if-ready' || github.event_name == 'schedule' && '--skip-if-sent' || '' }}
         run: |
-          if [ "$HOW" = "draft" ]; then
+          if [ "$HOW" = "check" ]; then
+            python finance-report/tiktok_post.py draft --account money --mode "$MODE" --check
+          elif [ "$HOW" = "draft" ]; then
             python finance-report/tiktok_post.py draft --account money --mode "$MODE" --clip "$CLIP" $SKIP
           else
             python finance-report/tiktok_post.py post --account money --mode "$MODE" --clip "$CLIP" --privacy "$PRIVACY" $SKIP
           fi
       - name: Food account
-        if: ${{ !cancelled() && github.event_name != 'schedule' && (inputs.account || 'both') != 'money' }}   # still runs if the money one failed
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.account || 'both') != 'money' }}   # still runs if the money one failed
         env:
           HOW: ${{ inputs.how || 'draft' }}
           MODE: ${{ inputs.mode || 'sandbox' }}
           PRIVACY: ${{ inputs.privacy || 'SELF_ONLY' }}
         run: |
-          if [ "$HOW" = "draft" ]; then
+          if [ "$HOW" = "check" ]; then
+            python finance-report/tiktok_post.py draft --account food --mode "$MODE" --check
+          elif [ "$HOW" = "draft" ]; then
             python finance-report/tiktok_post.py draft --account food --mode "$MODE" --clip auto
           else
             python finance-report/tiktok_post.py post --account food --mode "$MODE" --clip auto --privacy "$PRIVACY"
