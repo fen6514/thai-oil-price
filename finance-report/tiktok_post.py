@@ -26,9 +26,10 @@ CLIENT_KEYS = {"sandbox": "sbaw0hp41nhzsf501r", "live": "awti05xhd1gs1zw2"}
 REDIRECT_URI = "https://fen6514.github.io/thai-oil-price/callback.html"
 API = "https://open.tiktokapis.com"
 REPO_RAW = "https://raw.githubusercontent.com/fen6514/thai-oil-price"
-CLIPS = {"money-fact": "fact-clips", "news": "clips", "3d-town": "town-clips", "food": "food-clips"}
+CLIPS = {"money-fact": "fact-clips", "news": "clips", "3d-town": "town-clips", "food": "food-clips", "pets": "pet-clips"}
 # Each TikTok account (channel) has its own saved login. "money" = the first account (หมูออม).
-ACCOUNTS = {"money": "ช่องการเงิน (หมูออม)", "food": "ช่องอาหาร (น้องข้าวหอม)"}
+ACCOUNTS = {"money": "ช่องการเงิน (หมูออม)", "food": "ช่องอาหาร (หมูเชฟ)", "pets": "ช่องสัตว์เลี้ยง (หมอเหมียว)"}
+ONE_CLIP = ("food", "pets")   # channels with one kind of clip (same name as the account)
 ACCOUNT = "money"   # set from --account
 STORE = Path(os.environ.get("TIKTOK_STORE", "tt-store"))
 MAX_SINGLE = 64 * 1024 * 1024
@@ -222,7 +223,7 @@ def made_on(clip: str) -> str | None:
 
 def ready() -> bool:
     """True if the clip whose turn it is today has been made today."""
-    want = "food" if ACCOUNT == "food" else todays_clip()
+    want = ACCOUNT if ACCOUNT in ONE_CLIP else todays_clip()
     made = made_on(want)
     ok = made == bkk_today().isoformat()
     print(f"📅 Today's turn: {want} (latest made: {made}) – " + ("ready" if ok else "not ready yet"))
@@ -230,15 +231,15 @@ def ready() -> bool:
 
 
 def resolve_clip(clip: str) -> str:
-    if ACCOUNT == "food":   # the food channel only posts food clips
-        if clip not in ("auto", "food"):
-            sys.exit(f"The food account only posts food clips (asked for '{clip}').")
-        made = made_on("food")
+    if ACCOUNT in ONE_CLIP:   # these channels only post their own kind of clip
+        if clip not in ("auto", ACCOUNT):
+            sys.exit(f"The {ACCOUNT} account only posts {ACCOUNT} clips (asked for '{clip}').")
+        made = made_on(ACCOUNT)
         if clip == "auto" and made != bkk_today().isoformat():
-            sys.exit(f"Today's food clip isn't ready (latest is from {made}) – check the 'TikTok food clip' run.")
-        return "food"
-    if clip == "food":
-        sys.exit("Food clips go to the food account – choose account = food.")
+            sys.exit(f"Today's {ACCOUNT} clip isn't ready (latest is from {made}) – check its clip workflow run.")
+        return ACCOUNT
+    if clip in ONE_CLIP:
+        sys.exit(f"{clip} clips go to the {clip} account – choose account = {clip}.")
     if clip != "auto":
         return clip
     clip = todays_clip()

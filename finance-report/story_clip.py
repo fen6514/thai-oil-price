@@ -38,7 +38,8 @@ CHORDS = [(220.0, 261.6, 329.6), (174.6, 220.0, 261.6), (261.6, 329.6, 392.0), (
 CHORD_SECONDS = 4.0
 PLUCKS = 0                       # > 0: that many soft plucked notes per chord on top of the pad
 TITLE_FILL = (255, 214, 64)      # colour of the title in the first seconds
-COOK_SOUND = "sizzle"            # or "pound" (mortar and pestle)
+COOK_SOUND = "sizzle"            # or "pound" (mortar and pestle) or "bubble" (pets channel)
+PET_CALL = "dog"                 # pets channel: whose voice the "call" sound is
 STORIES = HERE / "data" / "world_stories.json"
 HISTORY = HERE / "data" / "world_history.json"
 
@@ -90,6 +91,23 @@ def effect(audio, kind, t):
     elif kind == "cook" and COOK_SOUND == "pound":   # mortar and pestle: tok, tok, tok
         for k in range(5):
             tone(audio, t + 0.35 + k * 0.42, 0.14, 210, 110, 6500, 22)
+    elif kind == "cook" and COOK_SOUND == "bubble":  # soft pops
+        for k in range(9):
+            f = rnd.randint(420, 900)
+            tone(audio, t + 0.3 + k * 0.17, 0.09, f, f * 1.7, 1500, 26)
+    elif kind == "call":     # the pet says hello
+        if PET_CALL == "dog":
+            for k in range(2):
+                tone(audio, t + 0.05 + k * 0.26, 0.15, 520, 210, 1500, 14, square=True)
+        elif PET_CALL == "cat":
+            tone(audio, t + 0.05, 0.22, 560, 900, 2600, 3)
+            tone(audio, t + 0.24, 0.3, 900, 520, 2600, 6)
+        elif PET_CALL == "parrot":
+            for k in range(4):
+                tone(audio, t + 0.05 + k * 0.14, 0.1, 2100, 3000, 1700, 18)
+        else:
+            for k in range(3):
+                tone(audio, t + 0.05 + k * 0.13, 0.07, 1500, 1900, 1300, 26)
     elif kind == "cook":     # sizzle in the wok + a whoosh of flame
         n = int(1.4 * SR)
         mix(audio, t + 0.2, [int(rnd.randint(-2600, 2600) * min(1.0, i / 2000) * (1 - i / n)) for i in range(n)])

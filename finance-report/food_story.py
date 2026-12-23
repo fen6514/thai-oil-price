@@ -209,6 +209,11 @@ def to_story(data, n):
 
 # ---------- the fact card that pops up at the top (4 designs) ----------
 _cards = {}
+CARD_STYLES = [   # fill, border, text, border width, corner
+    ((40, 22, 30, 215), (255, 196, 90, 255), (255, 236, 170), 7, 44),
+    ((255, 252, 240, 245), (235, 90, 80, 255), (70, 40, 40), 10, 14),
+    ((235, 70, 95, 235), (255, 255, 255, 255), (255, 255, 255), 8, 70),
+    ((34, 74, 58, 240), (176, 122, 70, 255), (240, 250, 240), 16, 18)]
 
 
 def card_sprite(c, style, numbered):
@@ -219,11 +224,7 @@ def card_sprite(c, style, numbered):
     W = 940
     probe = ImageDraw.Draw(Image.new("RGB", (1, 1)))
     f = mc.font(62)
-    # fill, border, text, border width, corner
-    fill, line, ink, bw, r = [((40, 22, 30, 215), (255, 196, 90, 255), (255, 236, 170), 7, 44),
-                              ((255, 252, 240, 245), (235, 90, 80, 255), (70, 40, 40), 10, 14),
-                              ((235, 70, 95, 235), (255, 255, 255, 255), (255, 255, 255), 8, 70),
-                              ((34, 74, 58, 240), (176, 122, 70, 255), (240, 250, 240), 16, 18)][style]
+    fill, line, ink, bw, r = CARD_STYLES[style]
     em = mc.emoji_picture(c["emoji"], 220 if style == 2 else 150)
     if style == 2 and em is not None:   # big emoji sitting on top of a coloured ribbon
         rows = mc.wrap(probe, c["headline"], f, W - 110)[:3]

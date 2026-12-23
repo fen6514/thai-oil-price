@@ -134,6 +134,10 @@ def empty(name, parent=None, loc=(0, 0, 0)):
     return ob
 
 
+PETS = LOOK.get("channel") == "pets"
+if PETS:       # the pets channel uses the same film set with its own cast, table and places
+    exec(compile((Path(__file__).resolve().parent / "pet_parts.py").read_text(encoding="utf-8"), "pet_parts.py", "exec"), globals())
+
 # ---------- the places (each clip is somewhere else) ----------
 AWNING = [(220, 60, 60), (40, 150, 90), (250, 170, 40), (60, 120, 220), (230, 90, 160), (150, 90, 210)]
 BULBS = [(255, 214, 120), (255, 150, 90), (255, 240, 200), (255, 120, 160)]
@@ -141,6 +145,9 @@ WALLS = [(70, 52, 60), (60, 56, 76), (84, 60, 52), (56, 66, 74)]
 WOOD, WOOD2 = (150, 104, 68), (120, 82, 54)
 # sky colour (linear), its strength, sun strength, sun colour, sun angles (x, z in degrees), front lamp, glow threshold
 LIGHT = {
+    "clinic": ((0.86, 0.95, 0.95), 0.6, 2.0, (1.0, 0.95, 0.88), (42, -30), 90, 2.6),
+    "living": ((0.98, 0.88, 0.74), 0.55, 2.1, (1.0, 0.88, 0.7), (42, 30), 100, 2.6),
+    "park": ((0.25, 0.60, 1.0), 0.95, 2.9, (1.0, 0.95, 0.84), (50, 35), 60, 2.6),
     "market": ((0.03, 0.025, 0.06), 1.0, 0.35, (0.55, 0.62, 1.0), (55, 30), 320, 0.9),
     "river": ((0.25, 0.60, 1.0), 1.0, 2.6, (1.0, 0.93, 0.8), (48, 35), 60, 2.6),
     "beach": ((1.0, 0.36, 0.22), 0.8, 2.0, (1.0, 0.6, 0.35), (-72, 20), 420, 1.6),
@@ -148,7 +155,7 @@ LIGHT = {
     "field": ((0.22, 0.55, 1.0), 0.95, 2.9, (1.0, 0.82, 0.55), (58, -40), 60, 2.6),
     "mountain": ((0.035, 0.05, 0.13), 1.0, 0.6, (0.6, 0.7, 1.0), (50, -35), 300, 0.9),
 }
-EXPOSURE = {"river": 0.7, "beach": 0.5, "kitchen": 0.75, "field": 0.65}.get(PLACE, 0.0)    # daytime is brighter
+EXPOSURE = {"river": 0.7, "beach": 0.5, "kitchen": 0.75, "field": 0.65, "clinic": 0.7, "living": 0.7, "park": 0.65}.get(PLACE, 0.0)    # daytime is brighter
 NIGHT = PLACE in ("market", "mountain")
 FOLK_LANES, FOLK_BOATS = [], False    # y positions where people walk past behind the stall
 
@@ -581,78 +588,82 @@ def mountain():
     lights(3.8, half=5.6, top=4.4, lanterns=False)
 
 
-{"market": market, "river": river, "beach": beach, "kitchen": kitchen, "field": field, "mountain": mountain}[PLACE]()
+globals()[PLACE]()       # builds the place (a function with the same name)
 
 # ---------- หมูเชฟ's own stall and what is cooking on it ----------
 SX = 0.9 * SIDE
 CY = STALL_Y + 0.1
-SIGN = {"market": (255, 200, 90), "river": (255, 235, 190), "beach": (120, 235, 230), "kitchen": None,
-        "field": None, "mountain": (255, 170, 90)}[PLACE]
-if PLACE == "kitchen":       # a kitchen island, no roof
-    box("island", (2.7, 0.8, 1.0), (SX, CY, 0.5), (246, 242, 232))
-    box("islandt", (2.9, 0.95, 0.09), (SX, CY, 1.04), WOOD)
-    for k in range(4):
-        box(f"idr{k}", (0.58, 0.03, 0.7), (SX - 0.98 + k * 0.65, CY - 0.41, 0.5), (110, 160, 150))
-elif PLACE in ("beach", "field", "river"):    # bamboo bar with a thatched roof
-    for k in range(12):
-        cyl(f"bam{k}", 0.115, 1.0, (SX - 1.27 + k * 0.231, CY - 0.34, 0.5), [(206, 170, 100), (190, 154, 88)][k % 2], segs=10)
-    box("barb", (2.7, 0.5, 0.98), (SX, CY + 0.1, 0.49), WOOD2)
-    box("bart", (2.9, 0.95, 0.09), (SX, CY, 1.04), (222, 184, 120))
-    for dx in (-1, 1):
-        for dy in (-1, 1):
-            cyl(f"bpost{dx}{dy}", 0.05, 2.7, (SX + dx * 1.36, CY + dy * 0.68, 1.35), (190, 150, 86), segs=8)
-    for k in range(4):
-        box(f"thatch{k}", (3.4 - k * 0.55, 1.95 - k * 0.42, 0.2), (SX, CY, 2.75 + k * 0.19), [(212, 176, 100), (196, 158, 86)][k % 2])
+if PETS:                     # the vet's exam table (pet_parts.py)
+    PESTLE, FLAME_UP = None, 0.0
+    FLAMES, STEAM = pet_counter()
 else:
-    stall("chef", SX, CY, -1, (220, 60, 60) if PLACE == "market" else (60, 120, 170), w=2.6, sign=False, goods=False)
-if SIGN:
-    lit = 3.5 if NIGHT or PLACE == "beach" else 0.5
-    box("chefsign", (1.9, 0.1, 0.55), (SX, CY - (0.85 if NIGHT else 1.02), 3.05), SIGN, emit=lit)
-    box("chefsign2", (1.6, 0.11, 0.3), (SX, CY - (0.86 if NIGHT else 1.03), 3.05), (220, 60, 60), emit=lit * 0.4)
+    SIGN = {"market": (255, 200, 90), "river": (255, 235, 190), "beach": (120, 235, 230), "kitchen": None,
+            "field": None, "mountain": (255, 170, 90)}[PLACE]
+    if PLACE == "kitchen":       # a kitchen island, no roof
+        box("island", (2.7, 0.8, 1.0), (SX, CY, 0.5), (246, 242, 232))
+        box("islandt", (2.9, 0.95, 0.09), (SX, CY, 1.04), WOOD)
+        for k in range(4):
+            box(f"idr{k}", (0.58, 0.03, 0.7), (SX - 0.98 + k * 0.65, CY - 0.41, 0.5), (110, 160, 150))
+    elif PLACE in ("beach", "field", "river"):    # bamboo bar with a thatched roof
+        for k in range(12):
+            cyl(f"bam{k}", 0.115, 1.0, (SX - 1.27 + k * 0.231, CY - 0.34, 0.5), [(206, 170, 100), (190, 154, 88)][k % 2], segs=10)
+        box("barb", (2.7, 0.5, 0.98), (SX, CY + 0.1, 0.49), WOOD2)
+        box("bart", (2.9, 0.95, 0.09), (SX, CY, 1.04), (222, 184, 120))
+        for dx in (-1, 1):
+            for dy in (-1, 1):
+                cyl(f"bpost{dx}{dy}", 0.05, 2.7, (SX + dx * 1.36, CY + dy * 0.68, 1.35), (190, 150, 86), segs=8)
+        for k in range(4):
+            box(f"thatch{k}", (3.4 - k * 0.55, 1.95 - k * 0.42, 0.2), (SX, CY, 2.75 + k * 0.19), [(212, 176, 100), (196, 158, 86)][k % 2])
+    else:
+        stall("chef", SX, CY, -1, (220, 60, 60) if PLACE == "market" else (60, 120, 170), w=2.6, sign=False, goods=False)
+    if SIGN:
+        lit = 3.5 if NIGHT or PLACE == "beach" else 0.5
+        box("chefsign", (1.9, 0.1, 0.55), (SX, CY - (0.85 if NIGHT else 1.02), 3.05), SIGN, emit=lit)
+        box("chefsign2", (1.6, 0.11, 0.3), (SX, CY - (0.86 if NIGHT else 1.03), 3.05), (220, 60, 60), emit=lit * 0.4)
 
-PESTLE = None
-FLAME_UP = {"wok": 2.4, "pot": 0.5, "grill": 0.3, "mortar": 0.0}[STATION]
-if STATION != "mortar":
-    box("stove", (0.62, 0.5, 0.12), (WOK[0], WOK[1], 1.13), (50, 50, 56))
-if STATION == "wok":
-    cyl("wok", 0.2, 0.15, WOK, (46, 46, 52), r2=0.37, segs=28)
-    cyl("wokfood", 0.27, 0.05, (WOK[0], WOK[1], WOK[2] + 0.06), (240, 150, 60), segs=24)
-    cyl("handle", 0.03, 0.45, (WOK[0] + 0.5 * SIDE, WOK[1], WOK[2] + 0.05), (90, 60, 40), rot=(0, math.pi / 2, 0), segs=8)
-elif STATION == "pot":       # a big soup pot
-    cyl("bigpot", 0.33, 0.4, (WOK[0], WOK[1], 1.39), (196, 200, 210), segs=28)
-    cyl("soup", 0.3, 0.03, (WOK[0], WOK[1], 1.585), (236, 120, 50), segs=24)
-    for s in (-1, 1):
-        box(f"potear{s}", (0.14, 0.12, 0.05), (WOK[0] + s * 0.38, WOK[1], 1.5), (150, 150, 160))
-    for k in range(7):
-        box(f"soupbit{k}", (0.07, 0.07, 0.04), (WOK[0] + 0.2 * math.cos(k * 0.9), WOK[1] + 0.2 * math.sin(k * 0.9), 1.6),
-            [(100, 180, 80), (240, 70, 50), (250, 236, 210)][k % 3])
-elif STATION == "grill":     # charcoal grill with skewers
-    box("grill", (0.95, 0.5, 0.2), (WOK[0], WOK[1], 1.24), (56, 54, 60))
-    box("coal", (0.85, 0.4, 0.03), (WOK[0], WOK[1], 1.345), (255, 90, 40), emit=1.6)
-    for k in range(5):
-        x = WOK[0] - 0.34 + k * 0.17
-        box(f"stick{k}", (0.025, 0.7, 0.025), (x, WOK[1] - 0.06, 1.4), (226, 190, 130))
-        cubes(f"meat{k}", [((0, d, 0), (0.1, 0.11, 0.08)) for d in (-0.13, 0, 0.13)], [(200, 110, 60), (226, 140, 70)][k % 2],
-              loc=(x, WOK[1], 1.42))
-else:                        # clay mortar and wooden pestle
-    cyl("mortar", 0.2, 0.42, (WOK[0], WOK[1], 1.29), (176, 104, 70), r2=0.33, segs=26)
-    cyl("mfood", 0.27, 0.03, (WOK[0], WOK[1], 1.49), (170, 206, 110), segs=22)
-    for k in range(8):
-        box(f"mbit{k}", (0.08, 0.06, 0.05), (WOK[0] + 0.17 * math.cos(k * 0.8), WOK[1] + 0.17 * math.sin(k * 0.8), 1.52),
-            [(240, 70, 50), (250, 226, 150), (120, 180, 80)][k % 3])
-    PESTLE = cyl("pestle", 0.055, 0.75, (WOK[0], WOK[1] - 0.05, 1.8), (200, 156, 100), rot=(-0.12, 0, 0), segs=12)
-FLAMES = [] if STATION == "mortar" else [
-    box(f"flame{k}", (0.12, 0.12, 0.16), (WOK[0] + 0.16 * math.cos(k * 1.26), WOK[1] + 0.16 * math.sin(k * 1.26), 1.17),
-        (255, 150 + 20 * (k % 3), 40), emit=8, pivot=(0, 0, -0.5)) for k in range(5)]
-STEAM = []
-for src, n in (((WOK[0], WOK[1], {"pot": 1.62, "grill": 1.45}.get(STATION, 1.34)), 0 if STATION == "mortar" else 5),
-               ((SX + 0.85 * SIDE, CY, 1.36), 4)):
-    for k in range(n):
-        STEAM.append((box(f"steam{src[0]}{k}", (0.08, 0.08, 0.08), src, (240, 240, 245), emit=0.6), src, rnd.uniform(0, 2.0)))
-cyl("pot1", 0.2, 0.3, (SX + 0.85 * SIDE, CY, 1.2), (190, 190, 200))
-cyl("pot2", 0.2, 0.3, (SX - 0.85 * SIDE, CY, 1.2), (200, 70, 60))
-for k in range(4):
-    cyl(f"bowlstack{k}", 0.15, 0.06, (SX + 0.5 * SIDE, CY + 0.28, 1.11 + k * 0.065), (250, 250, 245), r2=0.11)
+    PESTLE = None
+    FLAME_UP = {"wok": 2.4, "pot": 0.5, "grill": 0.3, "mortar": 0.0}[STATION]
+    if STATION != "mortar":
+        box("stove", (0.62, 0.5, 0.12), (WOK[0], WOK[1], 1.13), (50, 50, 56))
+    if STATION == "wok":
+        cyl("wok", 0.2, 0.15, WOK, (46, 46, 52), r2=0.37, segs=28)
+        cyl("wokfood", 0.27, 0.05, (WOK[0], WOK[1], WOK[2] + 0.06), (240, 150, 60), segs=24)
+        cyl("handle", 0.03, 0.45, (WOK[0] + 0.5 * SIDE, WOK[1], WOK[2] + 0.05), (90, 60, 40), rot=(0, math.pi / 2, 0), segs=8)
+    elif STATION == "pot":       # a big soup pot
+        cyl("bigpot", 0.33, 0.4, (WOK[0], WOK[1], 1.39), (196, 200, 210), segs=28)
+        cyl("soup", 0.3, 0.03, (WOK[0], WOK[1], 1.585), (236, 120, 50), segs=24)
+        for s in (-1, 1):
+            box(f"potear{s}", (0.14, 0.12, 0.05), (WOK[0] + s * 0.38, WOK[1], 1.5), (150, 150, 160))
+        for k in range(7):
+            box(f"soupbit{k}", (0.07, 0.07, 0.04), (WOK[0] + 0.2 * math.cos(k * 0.9), WOK[1] + 0.2 * math.sin(k * 0.9), 1.6),
+                [(100, 180, 80), (240, 70, 50), (250, 236, 210)][k % 3])
+    elif STATION == "grill":     # charcoal grill with skewers
+        box("grill", (0.95, 0.5, 0.2), (WOK[0], WOK[1], 1.24), (56, 54, 60))
+        box("coal", (0.85, 0.4, 0.03), (WOK[0], WOK[1], 1.345), (255, 90, 40), emit=1.6)
+        for k in range(5):
+            x = WOK[0] - 0.34 + k * 0.17
+            box(f"stick{k}", (0.025, 0.7, 0.025), (x, WOK[1] - 0.06, 1.4), (226, 190, 130))
+            cubes(f"meat{k}", [((0, d, 0), (0.1, 0.11, 0.08)) for d in (-0.13, 0, 0.13)], [(200, 110, 60), (226, 140, 70)][k % 2],
+                  loc=(x, WOK[1], 1.42))
+    else:                        # clay mortar and wooden pestle
+        cyl("mortar", 0.2, 0.42, (WOK[0], WOK[1], 1.29), (176, 104, 70), r2=0.33, segs=26)
+        cyl("mfood", 0.27, 0.03, (WOK[0], WOK[1], 1.49), (170, 206, 110), segs=22)
+        for k in range(8):
+            box(f"mbit{k}", (0.08, 0.06, 0.05), (WOK[0] + 0.17 * math.cos(k * 0.8), WOK[1] + 0.17 * math.sin(k * 0.8), 1.52),
+                [(240, 70, 50), (250, 226, 150), (120, 180, 80)][k % 3])
+        PESTLE = cyl("pestle", 0.055, 0.75, (WOK[0], WOK[1] - 0.05, 1.8), (200, 156, 100), rot=(-0.12, 0, 0), segs=12)
+    FLAMES = [] if STATION == "mortar" else [
+        box(f"flame{k}", (0.12, 0.12, 0.16), (WOK[0] + 0.16 * math.cos(k * 1.26), WOK[1] + 0.16 * math.sin(k * 1.26), 1.17),
+            (255, 150 + 20 * (k % 3), 40), emit=8, pivot=(0, 0, -0.5)) for k in range(5)]
+    STEAM = []
+    for src, n in (((WOK[0], WOK[1], {"pot": 1.62, "grill": 1.45}.get(STATION, 1.34)), 0 if STATION == "mortar" else 5),
+                   ((SX + 0.85 * SIDE, CY, 1.36), 4)):
+        for k in range(n):
+            STEAM.append((box(f"steam{src[0]}{k}", (0.08, 0.08, 0.08), src, (240, 240, 245), emit=0.6), src, rnd.uniform(0, 2.0)))
+    cyl("pot1", 0.2, 0.3, (SX + 0.85 * SIDE, CY, 1.2), (190, 190, 200))
+    cyl("pot2", 0.2, 0.3, (SX - 0.85 * SIDE, CY, 1.2), (200, 70, 60))
+    for k in range(4):
+        cyl(f"bowlstack{k}", 0.15, 0.06, (SX + 0.5 * SIDE, CY + 0.28, 1.11 + k * 0.065), (250, 250, 245), r2=0.11)
 
 
 # ---------- the characters (blocky, our own design; face -y before turning) ----------
@@ -775,7 +786,7 @@ def chef_pig(key):
     return P
 
 
-PARTS = {k: chef_pig(k) if c.get("kind") == "pig" else robot(k, c) if c.get("kind") == "robot" else human(k, c)
+PARTS = {k: chef_pig(k) if c.get("kind") == "pig" else cat_vet(k) if c.get("kind") == "catvet" else robot(k, c) if c.get("kind") == "robot" else human(k, c)
          for k, c in CAST.items()}
 for k, c in CAST.items():
     PARTS[k]["root"].scale = (c.get("scale", 1.0),) * 3
@@ -806,7 +817,10 @@ for k in range(2 * len(FOLK_LANES)):
 dish = empty("dish")
 DISH = LOOK.get("dish", {"kind": "bowl", "food": [250, 160, 60], "bits": [90, 180, 80]})
 food_c, bits_c, HOT = tuple(DISH["food"]), tuple(DISH["bits"]), DISH["kind"] in ("bowl", "plate")
-if DISH["kind"] == "glass":
+if PETS:
+    HOT = False
+    treat(DISH["kind"], dish)
+elif DISH["kind"] == "glass":
     cyl("dishglass", 0.13, 0.36, (0, 0, 0.18), food_c, dish, r2=0.16, segs=20)
     cyl("dishfoam", 0.16, 0.07, (0, 0, 0.39), bits_c, dish, segs=20)
     cyl("dishstraw", 0.02, 0.4, (0.05, 0, 0.5), (230, 60, 80), dish, rot=(0, 0.25, 0), segs=8)
@@ -825,6 +839,7 @@ else:
     for k in range(6):
         box(f"dishbit{k}", (0.07, 0.07, 0.05), (0.13 * math.cos(k * 1.05), 0.13 * math.sin(k * 1.05), 0.18),
             bits_c if k % 2 else (230, 60, 50), dish)
+PETS_ON_SET = make_pets() if PETS else ()
 DISH_STEAM = [box(f"dsteam{k}", (0.07, 0.07, 0.07), (0, 0, 0.2), (245, 245, 250), dish, emit=0.6) for k in range(4)]
 
 SPARKS = []
@@ -1064,6 +1079,8 @@ def view(t):
         if CAM == "diorama":
             return (x - s * 1.5, y - 2.6 + 0.2 * p, 3.1), (x, y, 1.42), 44, 1.6
         return (x - s * (1.55 + 0.15 * p), y - 2.0 + 0.15 * p, 1.85), (x, y, up), 36, 2.0
+    if kind == "pet":
+        return pet_view(p)
     wx = WOK[0]
     if name == "cook":
         if CAM == "orbit":                       # swings round behind the counter
@@ -1200,19 +1217,23 @@ if "--stills" in ARGS:     # looks test: only a few frames, spread over the clip
     FRAMES = sorted({min(N, 1 + int(N * (k + 0.5) / count)) for k in range(count)})
 
 # ---------- animate only this part's frames ----------
-chef_key = next((k for k, c in CAST.items() if c.get("kind") == "pig"), None)
+chef_key = next((k for k, c in CAST.items() if c.get("kind") in ("pig", "catvet")), None)
 kid_key = next((k for k in CAST if k != chef_key), None)
 for f in FRAMES:
     t = (f - 1) / FPS
     for k in CAST:
         pose(k, t, f)
     pose_folk(t, f)
+    if PETS:
+        pose_pets(t, f)
     fl = flare(t)
     for k, fo in enumerate(FLAMES):   # the stove flame flickers, and jumps up while หมูเชฟ cooks
         h = 0.7 + 0.3 * math.sin(t * 17 + k * 2.1) + FLAME_UP * fl * (0.8 + 0.2 * math.sin(t * 23 + k))
         fo.scale = (1.0 + 0.6 * fl, 1.0 + 0.6 * fl, h)
         fo.keyframe_insert("scale", frame=f)
     fire.data.energy = (12 if STATION == "grill" else 24) + 8 * math.sin(t * 15) + 80 * FLAME_UP * fl
+    if PETS:
+        fire.data.energy = 0.0
     fire.data.keyframe_insert("energy", frame=f)
     for ob, (bx, by, bz), off in STEAM:
         q = ((t + off) % 2.0) / 2.0
