@@ -1,0 +1,72 @@
+name: TikTok food looks test
+
+# Run by hand after changing the food cartoon: films only 10 still pictures for each of 12 looks
+# (places, cameras, guests, story styles) and puts one picture sheet per look on the "food-looks"
+# branch. Sends nothing to TikTok or LINE and doesn't use up any fact.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    env:
+      FOOD_LOOK: ${{ matrix.n }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache/restore@v4
+        with:
+          path: blender-app
+          key: blender-4.2.3-linux
+          fail-on-cache-miss: true
+      - name: Install tools and fonts
+        run: |
+          timeout 180 sudo apt-get update -qq || echo "package list update too slow - using the existing list"
+          sudo apt-get install -y -qq ffmpeg fonts-thai-tlwg fonts-noto-color-emoji libraqm0 libfribidi0 libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libxext6 libx11-6 libgl1 libsm6 libegl1 > /dev/null
+          mkdir -p finance-report/fonts
+          for f in Kanit-SemiBold Kanit-Regular; do
+            curl -sSfL -o "finance-report/fonts/$f.ttf" "https://github.com/google/fonts/raw/main/ofl/kanit/$f.ttf" || echo "could not download $f"
+          done
+          pip install --quiet --upgrade pillow matplotlib edge-tts gTTS
+      - name: Story and voices
+        run: python finance-report/food_story.py voice
+      - name: Film 10 stills
+        run: |
+          ./blender-app/blender -b --factory-startup -noaudio --python-exit-code 1 -P finance-report/food_scene.py -- finance-report/food-out --stills 10 | grep -v "^Fra:" | grep -v "^Saved:"
+      - name: Subtitles and cards
+        run: |
+          python finance-report/food_story.py video
+          mkdir sheet && cp finance-report/food-out/frames.jpg "sheet/look-${{ matrix.n }}.jpg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: look-${{ matrix.n }}
+          path: sheet
+          retention-days: 3
+
+  publish:
+    needs: look
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: look-*
+          merge-multiple: true
+          path: looks
+      - run: |
+          cd looks && ls
+          git init -q -b food-looks
+          git config user.name "tiktok-clip-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -q -m "Food looks test"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" food-looks
