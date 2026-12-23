@@ -1,6 +1,6 @@
 name: TikTok pets clip
 
-# Mon/Wed/Fri: a 3D cartoon where หมอเหมียว (a cat vet) tells one pet fact (data/pet_facts.json) -
+# Mon/Wed/Fri: a 3D cartoon where หมอหมู (a pig vet) tells one pet fact (data/pet_facts.json) -
 # each time another place, camera style, guest, pet and story style. Then the clip goes to the pets
 # account's TikTok inbox as a draft (caption to my LINE). Same steps as "TikTok food clip".
 # Scheduled runs do nothing until the pets TikTok account is connected, or if today's draft was sent.

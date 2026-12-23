@@ -10,7 +10,7 @@ on:
         options: [sandbox, live]
         default: sandbox
       account:
-        description: "Which channel is this TikTok account? (money = หมูออม, food = หมูเชฟ, pets = หมอเหมียว)"
+        description: "Which channel is this TikTok account? (money = หมูออม, food = หมูเชฟ, pets = หมอหมู)"
         type: choice
         options: [money, food, pets]
         default: money
