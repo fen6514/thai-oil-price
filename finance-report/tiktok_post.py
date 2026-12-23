@@ -209,14 +209,31 @@ def todays_clip() -> str:
     return "3d-town" if count % 2 else "money-fact"
 
 
+def made_on(clip: str) -> str | None:
+    """The date (YYYY-MM-DD, Bangkok) the latest clip of this kind was made, or None if unknown."""
+    try:
+        if clip == "money-fact":
+            return json.loads(download("main", "finance-report/data/fact_history.json"))[-1]["date"]
+        return json.loads(download(CLIPS[clip], "meta.json")).get("date")
+    except Exception as e:
+        print(f"(could not check when the {clip} clip was made: {type(e).__name__})", file=sys.stderr)
+        return None
+
+
+def ready() -> bool:
+    """True if the clip whose turn it is today has been made today."""
+    want = "food" if ACCOUNT == "food" else todays_clip()
+    made = made_on(want)
+    ok = made == bkk_today().isoformat()
+    print(f"📅 Today's turn: {want} (latest made: {made}) – " + ("ready" if ok else "not ready yet"))
+    return ok
+
+
 def resolve_clip(clip: str) -> str:
     if ACCOUNT == "food":   # the food channel only posts food clips
         if clip not in ("auto", "food"):
             sys.exit(f"The food account only posts food clips (asked for '{clip}').")
-        try:
-            made = json.loads(download("food-clips", "meta.json")).get("date")
-        except Exception:
-            made = None
+        made = made_on("food")
         if clip == "auto" and made != bkk_today().isoformat():
             sys.exit(f"Today's food clip isn't ready (latest is from {made}) – check the 'TikTok food clip' run.")
         return "food"
@@ -226,10 +243,7 @@ def resolve_clip(clip: str) -> str:
         return clip
     clip = todays_clip()
     if clip == "3d-town":   # only use the 3D clip if today's one was made; otherwise post the money fact
-        try:
-            made = json.loads(download("town-clips", "meta.json")).get("date")
-        except Exception:
-            made = None
+        made = made_on("3d-town")
         if made != bkk_today().isoformat():
             print(f"⚠️  Today's 3D clip isn't ready (latest is from {made}) – sending the money-fact clip instead.")
             clip = "money-fact"
@@ -238,6 +252,19 @@ def resolve_clip(clip: str) -> str:
 
 
 def download(branch: str, name: str) -> bytes:
+    """Get a file from the repo. raw.githubusercontent.com can show a copy that is some minutes old,
+    so ask GitHub's API first (always current) when the workflow gives us its token."""
+    token = os.environ.get("GH_TOKEN", "").strip()
+    if token:
+        repo = REPO_RAW.split(".com/", 1)[1]
+        req = urllib.request.Request(f"https://api.github.com/repos/{repo}/contents/{name}?ref={branch}", headers={
+            "Authorization": f"Bearer {token}", "Accept": "application/vnd.github.raw+json",
+            "User-Agent": "clip-poster"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                return r.read()
+        except urllib.error.URLError as e:
+            print(f"(GitHub API: {e} – using the raw link)", file=sys.stderr)
     url = f"{REPO_RAW}/{branch}/{name}?nocache={int(time.time())}"
     with urllib.request.urlopen(url, timeout=120) as r:
         return r.read()
@@ -388,6 +415,9 @@ def main() -> None:
     ap.add_argument("--account", choices=list(ACCOUNTS), default="money")
     ap.add_argument("--skip-if-sent", action="store_true",
                     help="scheduled runs: do nothing if this account already got today's draft")
+    ap.add_argument("--only-if-ready", action="store_true",
+                    help="runs started by a finished clip: do nothing until today's clip has been made")
+    ap.add_argument("--check", action="store_true", help="only show what would happen, send nothing")
     ap.add_argument("--code", default=os.environ.get("TIKTOK_CODE", ""))
     ap.add_argument("--clip", choices=list(CLIPS) + ["auto"], default="money-fact")
     ap.add_argument("--privacy", default="SELF_ONLY",
@@ -396,10 +426,20 @@ def main() -> None:
     global ACCOUNT
     ACCOUNT = a.account
     if a.command == "which":   # used by the 3D workflow: is today a 3D town day?
-        print(todays_clip())
+        turn = todays_clip()
+        if turn == "3d-town" and made_on(turn) == bkk_today().isoformat():
+            turn = "3d-town (already made today)"
+        print(turn)
         return
     if a.command in ("post", "draft"):
+        if a.check:
+            print(f"Already sent for {last_slot()}: {already_sent(a.mode)}. Today's clip ready: {ready()}. "
+                  "Check only – nothing was sent.")
+            return
         if a.skip_if_sent and already_sent(a.mode):
+            return
+        if a.only_if_ready and not ready():
+            print("⏳ Nothing sent now – it is sent when that clip is finished (or by the evening backup).")
             return
         a.clip = resolve_clip(a.clip)
     if a.command == "connect":
