@@ -138,7 +138,9 @@ def to_story(data, n):
         return scenes[k]["speech"].strip()
 
     def react(k, shot, tags=()):
-        kid(wow[k % len(wow)] + scenes[k]["bubble"].strip(), shot, tags)
+        said = scenes[k]["bubble"].strip()
+        asks = said.endswith("?") or any(w in said for w in ("ไหน", "อะไร", "ยังไง", "ไหม", "เหรอ", "ทำไม"))
+        kid(("เอ๊ะ! " if asks else wow[k % len(wow)]) + said, shot, tags)      # no "I see!" before a question
 
     last = len(scenes) - 1
     fmt = look["format"]
@@ -240,9 +242,10 @@ def card_sprite(c, style, numbered):
         d.text(((W - (rr - l)) // 2 - l, top + k * 80 - t), row, font=f, fill=ink)
     if numbered:
         nf = mc.font(84)
-        d.ellipse([26, lap + 26, 146, lap + 146], fill=line)
+        cy = lap + 4 if lap else 86       # on the low card the number sits on the corner, off the text
+        d.ellipse([26, cy - 60, 146, cy + 60], fill=line)
         l, t, rr, b = d.textbbox((0, 0), str(c["no"]), font=nf)
-        d.text((86 - (l + rr) / 2, lap + 86 - (t + b) / 2), str(c["no"]), font=nf,
+        d.text((86 - (l + rr) / 2, cy - (t + b) / 2), str(c["no"]), font=nf,
                fill=(40, 22, 30) if style in (0, 2) else (255, 255, 255))
     if style == 1:    # a paper note, a little crooked
         im = im.rotate(2.5 if c["no"] % 2 else -2.5, resample=Image.BICUBIC, expand=True)

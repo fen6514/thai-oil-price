@@ -871,7 +871,8 @@ for i, ln in enumerate(LINES):
     if "wave" in ln["tags"]:
         GEST[who].append(("wave", ln["start"] - 0.2, ln["start"] + 1.8, near(who)))
     if "cook" in ln["tags"]:
-        HEAD[who].append((ln["start"], face_stall(who)))
+        early = ln["start"] - 0.4       # already facing the stove when the camera cuts there
+        HEAD[who] = [h for h in HEAD[who] if not early <= h[0] <= ln["start"]] + [(early, face_stall(who))]
         HEAD[who].append((ln["end"] + 0.1, face_partner(who)))
         for arm_side in (1, -1):
             GEST[who].append(("pound" if STATION == "mortar" and arm_side == SIDE else "stir", ln["start"] + 0.3, ln["end"],
