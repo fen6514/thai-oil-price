@@ -36,6 +36,9 @@ OVERLAY = None     # optional extra drawing on each frame: OVERLAY(img, t, timel
 # background music chords (A minor - F - C - G: gentle and a bit sad) and how long each lasts
 CHORDS = [(220.0, 261.6, 329.6), (174.6, 220.0, 261.6), (261.6, 329.6, 392.0), (196.0, 246.9, 293.7)]
 CHORD_SECONDS = 4.0
+PLUCKS = 0                       # > 0: that many soft plucked notes per chord on top of the pad
+TITLE_FILL = (255, 214, 64)      # colour of the title in the first seconds
+COOK_SOUND = "sizzle"            # or "pound" (mortar and pestle)
 STORIES = HERE / "data" / "world_stories.json"
 HISTORY = HERE / "data" / "world_history.json"
 
@@ -81,6 +84,12 @@ def effect(audio, kind, t):
         for k in range(4):
             at = t + 0.08 + k * 0.11
             mix(audio, at, [rnd.randint(-3500, 3500) for _ in range(int(0.04 * SR))])
+    elif kind == "count":    # quiz countdown: tick-tock
+        for k in range(6):
+            tone(audio, t + 0.9 + k * 0.4, 0.08, 900 if k % 2 else 1200, 900, 2600, 30)
+    elif kind == "cook" and COOK_SOUND == "pound":   # mortar and pestle: tok, tok, tok
+        for k in range(5):
+            tone(audio, t + 0.35 + k * 0.42, 0.14, 210, 110, 6500, 22)
     elif kind == "cook":     # sizzle in the wok + a whoosh of flame
         n = int(1.4 * SR)
         mix(audio, t + 0.2, [int(rnd.randint(-2600, 2600) * min(1.0, i / 2000) * (1 - i / n)) for i in range(n)])
@@ -113,6 +122,12 @@ def music(audio, length):
         ch = chords[k % 4]
         v = sum(math.sin(two_pi * f * t) + 0.3 * math.sin(two_pi * 2 * f * t) for f in ch)
         audio[i] = max(-32000, min(32000, audio[i] + int(520 * env * v)))
+    if PLUCKS:
+        step, k = per / PLUCKS, 0
+        while 0.5 + k * step < length - 1.5:
+            f = 2 * chords[(k // PLUCKS) % 4][(0, 2, 1, 2)[k % 4]]
+            tone(audio, k * step, 0.45, f, f, 750, 7)
+            k += 1
 
 
 def pitched(mp3, factor, out):
@@ -137,7 +152,11 @@ def record(lines, cast):
         for ln, p in zip(lines, paths):
             mc._say_retry("edge", cast[ln["who"]]["voice"], "+5%", mc.say_numbers(ln["text"]), p, tries=2)
         print("voices: Microsoft (one per character)")
-        return [trim(mc.samples(p)) for p in paths]
+        out = []
+        for ln, p in zip(lines, paths):
+            shift = cast[ln["who"]].get("edge_pitch", 1.0)
+            out.append(trim(mc.samples(p if shift == 1.0 else pitched(p, shift, p.with_suffix(".wav")))))
+        return out
     except Exception as e:
         print(f"Microsoft voices refused ({e}) - using the Google voice with a different pitch per character")
     out = []
@@ -198,7 +217,7 @@ def voice():
         wf.writeframes(audio.tobytes())
     timeline = {"fps": FPS, "duration": total, "lines": out_lines, "events": events, "shots": shots,
                 "mouth": mouth, "cast": cast, "story": index, "title": story["title"],
-                "caption": story["caption"], "seed": story.get("seed", 5)}
+                "caption": story["caption"], "seed": story.get("seed", 5), "look": story.get("look", {})}
     (mc.OUT / "timeline.json").write_text(json.dumps(timeline, ensure_ascii=False), encoding="utf-8")
     for ln in out_lines:
         print(f"{ln['start']:5.2f}-{ln['end']:5.2f} {ln['who']:>4}: {ln['text']} {ln['tags'] or ''}")
@@ -267,13 +286,15 @@ def video():
          "-r", str(FPS), "-i", "-", "-i", str(mc.OUT / "voice.wav"), "-c:v", "libx264", "-preset", "veryfast",
          "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-ar", "44100",
          "-shortest", "-movflags", "+faststart", str(clip)], stdin=subprocess.PIPE)
-    stills = {int(len(frames) * (k + 0.5) / 10) for k in range(10)}
-    cover_i = min(len(frames) - 1, int((reveal + 2.2) * FPS))
+    # frame numbers come from the file names (a looks test only films a few of them)
+    numbers = [int(p.stem[1:]) - 1 for p in frames]
+    stills = {numbers[int(len(frames) * (k + 0.5) / 10)] for k in range(10)}
+    cover_i = min(numbers, key=lambda v: abs(v - int((reveal + 2.2) * FPS)))
     from PIL import ImageDraw
     probe = ImageDraw.Draw(Image.new("RGB", (1, 1)))
-    title = text_block(mc.wrap(probe, tl["title"], mc.font(84), 900)[:2], 84, (255, 214, 64), stroke=12)
-    total = len(frames) / FPS
-    for i, p in enumerate(frames):
+    title = text_block(mc.wrap(probe, tl["title"], mc.font(84), 900)[:2], 84, TITLE_FILL, stroke=12)
+    total = (numbers[-1] + 1) / FPS
+    for i, p in zip(numbers, frames):
         t = i / FPS
         img = Image.open(p).convert("RGB").resize((1080, 1920), Image.LANCZOS)
         # glitch when the town resets: colours split, rows slide, white flash
