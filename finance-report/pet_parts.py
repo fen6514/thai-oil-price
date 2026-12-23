@@ -1,6 +1,6 @@
 # Extra parts for the PETS channel. food_scene.py loads this file into itself (exec) when the
 # timeline's look says channel = "pets", so everything here can use its box(), cyl(), rnd, LOOK ...
-# Contains: 3 more places, หมอเหมียว (cat vet), the pets, the exam table, treats, pet acting.
+# Contains: 3 more places, หมอหมู (pig vet), the pets, the exam table, treats, pet acting.
 
 TEAL, TEAL2, MINT = (60, 170, 170), (40, 130, 136), (190, 232, 222)
 FUR = {   # main colour, second colour - a clip picks one with LOOK["pet"]["coat"]
@@ -64,7 +64,7 @@ def pot_plant(x, y, s=1.0):
 
 
 def clinic():
-    """หมอเหมียว's animal clinic: mint walls, cages with little patients, shelves, a waiting bench."""
+    """หมอหมู's animal clinic: mint walls, cages with little patients, shelves, a waiting bench."""
     room(rnd.choice([MINT, (206, 224, 246), (250, 224, 206)]), (244, 246, 244), (176, 218, 212), curtain=TEAL)
     for col in range(4):              # cages along the back wall
         for row in range(2):
@@ -288,45 +288,41 @@ def pet(key, kind, coat=0, stand=False):
     return P
 
 
-# ---------- หมอเหมียว, the cat vet ----------
-def cat_vet(key):
-    fur, light, coatc = (246, 176, 110), (255, 240, 222), (250, 252, 252)
+# ---------- หมอหมู, the pig vet ----------
+def pig_vet(key):
+    skin, dark, coatc = (250, 192, 192), (236, 148, 154), (250, 252, 252)
     root = empty(key)
     P = {"root": root, "legs": [], "arms": [], "eyes": []}
     for s in (-1, 1):
-        leg = box(f"{key}leg{s}", (0.3, 0.32, 0.58), (s * 0.2, 0, 0.58), TEAL2, root, pivot=(0, 0, 0.5))
+        leg = box(f"{key}leg{s}", (0.32, 0.34, 0.58), (s * 0.2, 0, 0.58), TEAL2, root, pivot=(0, 0, 0.5))
         box(f"{key}shoe{s}", (0.34, 0.42, 0.12), (0, -0.04, -0.53), (250, 250, 250), leg)
         P["legs"].append(leg)
     box(f"{key}shirt", (0.3, 0.5, 0.8), (0, -0.01, 0.99), TEAL, root)
     for s in (-1, 1):                                    # open white coat
-        box(f"{key}coat{s}", (0.3, 0.52, 0.92), (s * 0.27, 0, 0.94), coatc, root)
+        box(f"{key}coat{s}", (0.3, 0.52, 0.92), (s * 0.28, 0, 0.94), coatc, root)
         box(f"{key}lap{s}", (0.1, 0.04, 0.34), (s * 0.14, -0.27, 1.2), (222, 232, 236), root, rot=(0, -s * 0.25, 0))
         box(f"{key}stet{s}", (0.05, 0.05, 0.4), (s * 0.15, -0.3, 1.18), (50, 56, 70), root, rot=(0, -s * 0.2, 0))
     cyl(f"{key}stetd", 0.08, 0.05, (0.06, -0.32, 0.95), (210, 216, 226), root, rot=(math.pi / 2, 0, 0), segs=14)
     box(f"{key}pocket", (0.18, 0.02, 0.14), (0.27, -0.27, 0.78), (226, 234, 238), root)
     box(f"{key}badge", (0.12, 0.02, 0.09), (-0.27, -0.27, 1.12), (255, 140, 150), root)
-    tail = box(f"{key}tail", (0.12, 0.12, 0.7), (0.1, 0.3, 0.75), fur, root, pivot=(0, 0, -0.5), rot=(-0.6, 0.35, 0))
-    box(f"{key}tailt", (0.13, 0.13, 0.16), (0, 0, 0.64), light, tail)
+    for k, (x, z) in enumerate(((0, 0.8), (0.07, 0.86), (0, 0.92), (-0.05, 0.86))):       # curly tail
+        box(f"{key}tail{k}", (0.08, 0.08, 0.08), (x, 0.3 + k * 0.035, z), dark, root)
     for s in (-1, 1):
         arm = box(f"{key}arm{s}", (0.24, 0.28, 0.52), (s * 0.55, 0, 1.36), coatc, root, pivot=(0, 0, 0.5))
-        box(f"{key}hand{s}", (0.22, 0.26, 0.16), (0, 0, -0.6), light, arm)
+        box(f"{key}hand{s}", (0.22, 0.26, 0.16), (0, 0, -0.6), skin, arm)
         P["arms"].append(arm)
     hp = P["head"] = empty(f"{key}neck", root, (0, 0, 1.42))
-    box(f"{key}head", (0.88, 0.74, 0.7), (0, 0, 0.36), fur, hp)
-    box(f"{key}muz", (0.4, 0.08, 0.24), (0, -0.39, 0.2), light, hp)
-    box(f"{key}nose", (0.11, 0.05, 0.07), (0, -0.44, 0.3), (240, 130, 140), hp)
-    for k in range(3):
-        box(f"{key}strp{k}", (0.09, 0.02, 0.16), (-0.14 + k * 0.14, -0.375, 0.61), (214, 130, 66), hp)
+    box(f"{key}head", (0.86, 0.76, 0.72), (0, 0, 0.36), skin, hp)
+    box(f"{key}snout", (0.36, 0.14, 0.24), (0, -0.43, 0.3), dark, hp)
     for s in (-1, 1):
-        eye = box(f"{key}eye{s}", (0.13, 0.03, 0.18), (s * 0.23, -0.375, 0.44), (40, 60, 50), hp)
-        box(f"{key}shine{s}", (0.045, 0.01, 0.06), (0.025, -0.018, 0.04), (255, 255, 255), eye)
+        box(f"{key}nostril{s}", (0.07, 0.02, 0.1), (s * 0.08, -0.505, 0.3), (110, 40, 60), hp)
+        eye = box(f"{key}eye{s}", (0.11, 0.03, 0.16), (s * 0.21, -0.385, 0.5), (30, 20, 26), hp)
+        box(f"{key}shine{s}", (0.04, 0.01, 0.055), (0.025, -0.018, 0.035), (255, 255, 255), eye)
         P["eyes"].append(eye)
-        box(f"{key}cheek{s}", (0.13, 0.02, 0.07), (s * 0.35, -0.373, 0.24), (250, 140, 140), hp)
-        for z in (0.16, 0.24):
-            box(f"{key}whk{s}{z}", (0.3, 0.02, 0.02), (s * 0.4, -0.4, z), (255, 255, 255), hp, rot=(0, s * (0.2 - z) * 3, 0))
-        box(f"{key}ear{s}", (0.3, 0.14, 0.3), (s * 0.29, 0.02, 0.7), fur, hp, rot=(0, math.radians(45), 0))
-        box(f"{key}eari{s}", (0.18, 0.02, 0.18), (s * 0.29, -0.06, 0.7), (250, 170, 170), hp, rot=(0, math.radians(45), 0))
-    P["mouth"] = box(f"{key}mouth", (0.15, 0.03, 0.05), (0, -0.435, 0.16), (130, 40, 56), hp)
+        box(f"{key}cheek{s}", (0.13, 0.02, 0.07), (s * 0.33, -0.382, 0.27), (242, 118, 140), hp)
+        ear = box(f"{key}ear{s}", (0.26, 0.12, 0.26), (s * 0.42, 0.02, 0.68), dark, hp, rot=(0, s * 0.5, 0))
+        box(f"{key}eari{s}", (0.14, 0.02, 0.14), (0, -0.065, 0), (252, 206, 206), ear)
+    P["mouth"] = box(f"{key}mouth", (0.16, 0.03, 0.05), (0, -0.385, 0.1), (110, 30, 46), hp)
     box(f"{key}cap", (0.62, 0.6, 0.18), (0, 0.04, 0.8), TEAL, hp)                      # little doctor's cap
     box(f"{key}capm", (0.18, 0.02, 0.06), (0, -0.27, 0.81), (255, 255, 255), hp)
     box(f"{key}capn", (0.06, 0.02, 0.16), (0, -0.272, 0.81), (255, 255, 255), hp)
@@ -418,7 +414,7 @@ def pose_pets(t, f):
     shot = shot_at(t)[0]
     care = shot == "cook"
     face_shot = shot.startswith("close")     # no blurry pet in front of a face close-up
-    guest = next(k for k in CAST if CAST[k].get("kind") != "catvet")
+    guest = next(k for k in CAST if CAST[k].get("kind") != "pigvet")
     x, y, walking = char_pos(guest, t)
     dist = WALK_D - math.dist((x, y), HOME.get(guest, (x, y)))
     talk = max((ln for ln in LINES if ln["start"] - 0.1 <= t), key=lambda ln: ln["start"], default=None)

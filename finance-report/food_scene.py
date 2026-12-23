@@ -788,7 +788,7 @@ def chef_pig(key):
     return P
 
 
-PARTS = {k: chef_pig(k) if c.get("kind") == "pig" else cat_vet(k) if c.get("kind") == "catvet" else robot(k, c) if c.get("kind") == "robot" else human(k, c)
+PARTS = {k: chef_pig(k) if c.get("kind") == "pig" else pig_vet(k) if c.get("kind") == "pigvet" else robot(k, c) if c.get("kind") == "robot" else human(k, c)
          for k, c in CAST.items()}
 for k, c in CAST.items():
     PARTS[k]["root"].scale = (c.get("scale", 1.0),) * 3
@@ -1219,7 +1219,7 @@ if "--stills" in ARGS:     # looks test: only a few frames, spread over the clip
     FRAMES = sorted({min(N, 1 + int(N * (k + 0.5) / count)) for k in range(count)})
 
 # ---------- animate only this part's frames ----------
-chef_key = next((k for k, c in CAST.items() if c.get("kind") in ("pig", "catvet")), None)
+chef_key = next((k for k, c in CAST.items() if c.get("kind") in ("pig", "pigvet")), None)
 kid_key = next((k for k in CAST if k != chef_key), None)
 for f in FRAMES:
     t = (f - 1) / FPS

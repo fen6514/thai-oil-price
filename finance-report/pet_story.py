@@ -1,5 +1,5 @@
 """
-Pets channel cartoon (3D): a guest and a pet visit หมอเหมียว, a cat who is a vet and tells today's
+Pets channel cartoon (3D): a guest and a pet visit หมอหมู, a pig who is a vet and tells today's
 pet fact (from data/pet_facts.json). Our own characters; rendered free with Blender on GitHub.
 
 Works like food_story.py (same video engine): every clip gets its own LOOK - place, camera style,
@@ -38,8 +38,8 @@ fs.CARD_STYLES[:] = [   # fill, border, text, border width, corner
     ((245, 140, 60, 238), (255, 255, 255, 255), (255, 255, 255), 8, 70),
     ((88, 72, 150, 238), (255, 214, 120, 255), (255, 250, 236), 14, 30)]
 
-DOCTOR = {"name": "หมอเหมียว", "label": [120, 235, 220], "voice": "th-TH-PremwadeeNeural", "pitch": 1.15,
-          "edge_pitch": 1.1, "kind": "catvet"}
+DOCTOR = {"name": "หมอหมู", "label": [120, 235, 220], "voice": "th-TH-PremwadeeNeural", "pitch": 1.15,
+          "edge_pitch": 1.1, "kind": "pigvet"}
 _guest = {"voice": "th-TH-NiwatNeural"}
 GUESTS = [
     {**_guest, "name": "น้องภูมิ", "label": [160, 240, 130], "pitch": 1.22, "edge_pitch": 1.14, "skin": [240, 198, 160],
@@ -63,10 +63,10 @@ PET_NAMES = {"dog": "น้องหมา", "cat": "น้องแมว", "ra
 TREATS = {"dog": ["bone", "ball", "bowl"], "cat": ["bowl", "ball"], "rabbit": ["carrot"], "hamster": ["bowl"],
           "parrot": ["bowl"], "turtle": ["bowl"], "fish": ["bowl"]}
 WOW = ["โห! ", "อ๋อ~ ", "ว้าว! ", "จริงดิ! ", "เพิ่งรู้เลย! ", "อย่างนี้นี่เอง! "]
-OUTROS = ["ใครรักสัตว์เหมือนกัน กดติดตามหมอเหมียวไว้นะคะ แล้วมาฟังเรื่องใหม่กันค่ะ",
-          "ที่บ้านเลี้ยงตัวอะไรกันบ้างคะ คอมเมนต์บอกหมอเหมียวหน่อย แล้วกดติดตามด้วยนะคะ",
-          "อยากรู้เรื่องสัตว์เลี้ยงอะไรอีก พิมพ์บอกหมอเหมียวได้เลยค่ะ อย่าลืมกดติดตามนะคะ",
-          "แชร์ให้เพื่อนที่มีสัตว์เลี้ยงรู้ด้วยนะคะ แล้วเจอกันใหม่กับหมอเหมียวค่ะ"]
+OUTROS = ["ใครรักสัตว์เหมือนกัน กดติดตามหมอหมูไว้นะคะ แล้วมาฟังเรื่องใหม่กันค่ะ",
+          "ที่บ้านเลี้ยงตัวอะไรกันบ้างคะ คอมเมนต์บอกหมอหมูหน่อย แล้วกดติดตามด้วยนะคะ",
+          "อยากรู้เรื่องสัตว์เลี้ยงอะไรอีก พิมพ์บอกหมอหมูได้เลยค่ะ อย่าลืมกดติดตามนะคะ",
+          "แชร์ให้เพื่อนที่มีสัตว์เลี้ยงรู้ด้วยนะคะ แล้วเจอกันใหม่กับหมอหมูค่ะ"]
 
 
 def next_number():
@@ -126,8 +126,8 @@ def to_story(data, n):
     last = len(scenes) - 1
     fmt = look["format"]
     if fmt == "visit":          # the guest and the pet walk in with a question
-        kid(rnd.choice([f"หมอเหมียวครับ! พา{name}มาหาครับ", f"สวัสดีครับหมอเหมียว! {name}มาเที่ยวหาครับ",
-                        f"หมอเหมียวครับ! วันนี้มีเรื่อง{name}มาถามครับ"]), "follow_kid", ["walkin", "call"])
+        kid(rnd.choice([f"หมอหมูครับ! พา{name}มาหาครับ", f"สวัสดีครับหมอหมู! {name}มาเที่ยวหาครับ",
+                        f"หมอหมูครับ! วันนี้มีเรื่อง{name}มาถามครับ"]), "follow_kid", ["walkin", "call"])
         doc(say(0), "two", ["wave", "smile"], 0)
         kid(scenes[0]["bubble"].strip(), "close_kid")
         for k in range(1, last):
@@ -151,14 +151,14 @@ def to_story(data, n):
             if k != 1:
                 react(k, "close_kid" if k else "two")
     elif fmt == "friend":
-        kid(f"หมอเหมียวครับ! เพื่อนถามผมเรื่อง {title} ผมตอบไม่ได้เลย", "follow_kid", ["walkin"])
-        doc("ได้เลยค่ะ เดี๋ยวหมอเหมียวเล่าให้ฟัง", "close_chef", ["wave", "smile"])
+        kid(f"หมอหมูครับ! เพื่อนถามผมเรื่อง {title} ผมตอบไม่ได้เลย", "follow_kid", ["walkin"])
+        doc("ได้เลยค่ะ เดี๋ยวหมอหมูเล่าให้ฟัง", "close_chef", ["wave", "smile"])
         doc(say(0), "wide", [], 0)
         for k in range(1, last):
             react(k - 1, "close_kid")
             doc(say(k), ("cook", "pet", "close_chef")[(k - 1) % 3], [], k)
     else:                       # "care": told while looking after the pet
-        kid(f"หมอเหมียวครับ! ฝากดูแล{name}หน่อยครับ", "wide", ["smile", "call"])
+        kid(f"หมอหมูครับ! ฝากดูแล{name}หน่อยครับ", "wide", ["smile", "call"])
         doc(f"ได้เลยค่ะ ดูแลไป เล่าเรื่องไป วันนี้เรื่อง {title}", "cook")
         doc(say(0), "two", ["smile"], 0)
         kid(scenes[0]["bubble"].strip(), "close_kid")
@@ -175,7 +175,7 @@ def to_story(data, n):
     doc(OUTROS[(n + n // 4) % len(OUTROS)], "two", ["bye", "smile"])
 
     tags = [t if t.startswith("#") else "#" + t for t in data["hashtags"]]
-    for t in ("#หมอเหมียว", "#สัตว์เลี้ยง", "#การ์ตูน"):
+    for t in ("#หมอหมู", "#สัตว์เลี้ยง", "#การ์ตูน"):
         if t not in tags:
             tags.append(t)
     caption = (f"{data['caption'].strip()}\nข้อมูลทั่วไปเพื่อความรู้ ถ้าน้องป่วยควรพาไปหาสัตวแพทย์นะคะ\n"
@@ -202,7 +202,7 @@ def voice():
 
 if __name__ == "__main__":
     if "--send" in sys.argv:
-        mc.send("🐾 คลิปการ์ตูนหมอเหมียว (3D) พร้อมแล้ว")
+        mc.send("🐾 คลิปการ์ตูนหมอหมู (3D) พร้อมแล้ว")
     elif "voice" in sys.argv:
         voice()
     elif "video" in sys.argv:
