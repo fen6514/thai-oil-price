@@ -142,12 +142,13 @@ WOOD, WOOD2 = (150, 104, 68), (120, 82, 54)
 # sky colour (linear), its strength, sun strength, sun colour, sun angles (x, z in degrees), front lamp, glow threshold
 LIGHT = {
     "market": ((0.03, 0.025, 0.06), 1.0, 0.35, (0.55, 0.62, 1.0), (55, 30), 320, 0.9),
-    "river": ((0.42, 0.68, 0.95), 0.75, 2.6, (1.0, 0.93, 0.8), (48, 35), 60, 2.6),
-    "beach": ((0.95, 0.42, 0.30), 0.5, 2.0, (1.0, 0.6, 0.35), (-72, 20), 420, 1.6),
+    "river": ((0.25, 0.60, 1.0), 1.0, 2.6, (1.0, 0.93, 0.8), (48, 35), 60, 2.6),
+    "beach": ((1.0, 0.36, 0.22), 0.8, 2.0, (1.0, 0.6, 0.35), (-72, 20), 420, 1.6),
     "kitchen": ((0.95, 0.88, 0.78), 0.6, 2.0, (1.0, 0.92, 0.8), (42, -30), 90, 2.6),
-    "field": ((0.50, 0.72, 0.95), 0.65, 2.9, (1.0, 0.82, 0.55), (58, -40), 60, 2.6),
+    "field": ((0.22, 0.55, 1.0), 0.95, 2.9, (1.0, 0.82, 0.55), (58, -40), 60, 2.6),
     "mountain": ((0.035, 0.05, 0.13), 1.0, 0.6, (0.6, 0.7, 1.0), (50, -35), 300, 0.9),
 }
+EXPOSURE = {"river": 0.7, "beach": 0.5, "kitchen": 0.75, "field": 0.65}.get(PLACE, 0.0)    # daytime is brighter
 NIGHT = PLACE in ("market", "mountain")
 FOLK_LANES, FOLK_BOATS = [], False    # y positions where people walk past behind the stall
 
@@ -610,7 +611,7 @@ if SIGN:
     box("chefsign2", (1.6, 0.11, 0.3), (SX, CY - (0.86 if NIGHT else 1.03), 3.05), (220, 60, 60), emit=lit * 0.4)
 
 PESTLE = None
-FLAME_UP = {"wok": 3.2, "pot": 0.5, "grill": 0.6, "mortar": 0.0}[STATION]
+FLAME_UP = {"wok": 2.4, "pot": 0.5, "grill": 0.3, "mortar": 0.0}[STATION]
 if STATION != "mortar":
     box("stove", (0.62, 0.5, 0.12), (WOK[0], WOK[1], 1.13), (50, 50, 56))
 if STATION == "wok":
@@ -627,7 +628,7 @@ elif STATION == "pot":       # a big soup pot
             [(100, 180, 80), (240, 70, 50), (250, 236, 210)][k % 3])
 elif STATION == "grill":     # charcoal grill with skewers
     box("grill", (0.95, 0.5, 0.2), (WOK[0], WOK[1], 1.24), (56, 54, 60))
-    box("coal", (0.85, 0.4, 0.03), (WOK[0], WOK[1], 1.345), (255, 90, 40), emit=3)
+    box("coal", (0.85, 0.4, 0.03), (WOK[0], WOK[1], 1.345), (255, 90, 40), emit=1.6)
     for k in range(5):
         x = WOK[0] - 0.34 + k * 0.17
         box(f"stick{k}", (0.025, 0.7, 0.025), (x, WOK[1] - 0.06, 1.4), (226, 190, 130))
@@ -1054,21 +1055,22 @@ def view(t):
             return (x + s * 1.6, y + 4.2, 5.0), (x, y, 1.0), 38, 2.8
         return (x + s * 1.5, y + 3.4, 1.7), (x, y, 1.3), 35, 5.6
     if kind == "close":
+        up = 1.62 * CAST[name.split("_")[1]].get("scale", 1.0)      # keeps the eyes below the fact card
         if CAM == "orbit":
-            return around(x, y, 2.55, -s * (52 - 34 * e), 1.75), (x, y, 1.48), 38, 2.0
+            return around(x, y, 2.55, -s * (52 - 34 * e), 1.75), (x, y, up), 34, 2.0
         if CAM == "hero":
             return (x - s * (1.0 - 0.2 * p), y - 2.25 + 0.2 * p, 1.0), (x, y, 1.58), 32, 2.4
         if CAM == "diorama":
             return (x - s * 1.5, y - 2.6 + 0.2 * p, 3.1), (x, y, 1.42), 44, 1.6
-        return (x - s * (1.55 + 0.15 * p), y - 2.0 + 0.15 * p, 1.85), (x, y, 1.45), 40, 2.0
+        return (x - s * (1.55 + 0.15 * p), y - 2.0 + 0.15 * p, 1.85), (x, y, up), 36, 2.0
     wx = WOK[0]
     if name == "cook":
-        if CAM == "orbit":                       # from the side, along the counter
-            return (wx + SIDE * (2.9 - 0.3 * p), 1.15, 1.85), (wx, 0.72, 1.55), 30, 3.2
+        if CAM == "orbit":                       # swings round behind the counter
+            return (wx + SIDE * (1.5 - 1.0 * e), 2.9 + 0.3 * e, 1.85), (wx, 0.5, 1.55), 31, 3.2
         if CAM == "hero":                        # low, over the flames
             return (wx - SIDE * (0.75 - 0.3 * p), 3.5, 1.65), (wx, 0.3, 1.72), 32, 4.0
-        if CAM == "diorama":                     # looking down past the roof
-            return (wx + SIDE * 2.7, 0.0 - 0.3 * p, 3.1), (wx, 0.8, 1.4), 30, 2.4
+        if CAM == "diorama":                     # looking down into the pan
+            return (wx - SIDE * (1.1 - 0.3 * p), 3.25, 2.75), (wx, 0.6, 1.4), 33, 2.4
         return (wx - SIDE * (0.4 - 0.25 * p), 3.5, 2.3), (wx, 0.3, 1.5), 34, 4.0   # from behind the counter
     if name == "serve":
         if CAM == "orbit":
@@ -1131,7 +1133,7 @@ def lamp(name, kind, loc, energy, colour, size=1.0, aim=None):
 lamp("key", "AREA", (0, -4.5, 4.5), key_power, (1.0, 0.9, 0.85), size=4, aim=(0, 0, 1.2))
 kx = HOME["kid"][0]
 if NIGHT or PLACE == "beach":
-    lamp("stallwarm", "POINT", (SX, 0.7, 2.4), 220 if NIGHT else 90, (1.0, 0.72, 0.45), 0.5)
+    lamp("stallwarm", "POINT", (SX, 0.7, 2.4), 110 if NIGHT else 90, (1.0, 0.72, 0.45), 0.5)
     lamp("walkin", "POINT", (kx, -5.0, 3.0), 150, (1.0, 0.85, 0.7), 0.5)
     lamp("rim", "POINT", (kx * 3, 2.0, 2.8), 200, (1.0, 0.45, 0.6) if PLACE != "mountain" else (0.5, 0.65, 1.0), 0.5)
 if PLACE == "market":
@@ -1173,6 +1175,7 @@ try:
     scene.view_settings.look = "AgX - Punchy"
 except Exception:
     scene.view_settings.view_transform = "Standard"
+scene.view_settings.exposure = EXPOSURE
 scene.render.resolution_x, scene.render.resolution_y = 720, 1280
 scene.render.resolution_percentage = 100
 scene.render.fps = FPS
@@ -1208,7 +1211,7 @@ for f in FRAMES:
         h = 0.7 + 0.3 * math.sin(t * 17 + k * 2.1) + FLAME_UP * fl * (0.8 + 0.2 * math.sin(t * 23 + k))
         fo.scale = (1.0 + 0.6 * fl, 1.0 + 0.6 * fl, h)
         fo.keyframe_insert("scale", frame=f)
-    fire.data.energy = 30 + 10 * math.sin(t * 15) + 80 * FLAME_UP * fl
+    fire.data.energy = (12 if STATION == "grill" else 24) + 8 * math.sin(t * 15) + 80 * FLAME_UP * fl
     fire.data.keyframe_insert("energy", frame=f)
     for ob, (bx, by, bz), off in STEAM:
         q = ((t + off) % 2.0) / 2.0

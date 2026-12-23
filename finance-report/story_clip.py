@@ -233,6 +233,40 @@ def ease_back(x):
 _cache = {}
 
 
+STICKY = {"ๆ", "ค่ะ", "คะ", "ครับ", "นะ", "นะคะ", "ฯ", "!", "?", "...", "…", "%"}   # never start a new row
+_old_wrap = mc.wrap
+
+
+def wrap(draw, text, fnt, width):
+    """Like make_clip.wrap, but Thai rows only break between whole words (needs pythainlp)."""
+    try:
+        from pythainlp.tokenize import word_tokenize
+    except Exception:
+        return _old_wrap(draw, text, fnt, width)
+    units = []      # (space before it or not, word)
+    for i, chunk in enumerate(text.split()):
+        for j, w in enumerate(word_tokenize(chunk, keep_whitespace=False)):
+            glue = " " if i and j == 0 else ""
+            if units and (w in STICKY or w[0] in mc.THAI_MARKS):
+                units[-1] = (units[-1][0], units[-1][1] + glue + w)
+            else:
+                units.append((glue, w))
+    rows, row = [], ""
+    for glue, w in units:
+        if row and draw.textlength(row + glue + w, font=fnt) > width:
+            rows.append(row)
+            row = w
+        else:
+            row = row + glue + w if row else w
+    if row:
+        rows.append(row)
+    return [r for part in rows for r in (_old_wrap(draw, part, fnt, width)
+                                        if draw.textlength(part, font=fnt) > width else [part])]
+
+
+mc.wrap = wrap
+
+
 def text_block(lines_text, size, fill, stroke=9):
     from PIL import Image, ImageDraw
     key = (tuple(lines_text), size, tuple(fill), stroke)
@@ -254,8 +288,11 @@ def text_block(lines_text, size, fill, stroke=9):
 def subtitle(text, who, cast):
     from PIL import Image, ImageDraw
     probe = ImageDraw.Draw(Image.new("RGB", (1, 1)))
-    rows = mc.wrap(probe, text, mc.font(60), 840)[:3]
-    body = text_block(rows, 60, (255, 255, 255))
+    for size in (60, 54, 48, 42):     # long lines get smaller letters, so nothing is cut off
+        rows = mc.wrap(probe, text, mc.font(size), 860)
+        if len(rows) <= 3:
+            break
+    body = text_block(rows, size, (255, 255, 255))
     name = text_block([cast[who]["name"]], 50, cast[who]["label"], stroke=8)
     return name, body
 
