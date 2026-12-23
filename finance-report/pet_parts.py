@@ -348,7 +348,7 @@ def pet_counter():
         box("ptop", (2.9, 0.95, 0.09), (cx, cy, 1.04), (206, 222, 226))
     else:
         stall("chef", cx, cy, -1, rnd.choice([TEAL, (250, 170, 80), (240, 120, 140)]), w=2.6, sign=False, goods=False)
-        lit = 2.5 if NIGHT or PLACE == "beach" else 0.4
+        lit = 2.5 if NIGHT else 0.4
         box("psign", (1.9, 0.1, 0.6), (cx, cy - 0.85, 3.05), (255, 250, 236), emit=lit)
         for k in range(3):
             paw(f"psp{k}", cx + (k - 1) * 0.55, cy - 0.92, 3.03, 0.8, [TEAL, (240, 110, 120), (250, 170, 60)][k], emit=lit * 0.2)
@@ -415,7 +415,9 @@ SIZE = {"dog": 1.0, "cat": 1.1, "rabbit": 1.15, "hamster": 1.05, "parrot": 1.1, 
 
 def pose_pets(t, f):
     kind = PET["kind"]
-    care = shot_at(t)[0] == "cook"
+    shot = shot_at(t)[0]
+    care = shot == "cook"
+    face_shot = shot.startswith("close")     # no blurry pet in front of a face close-up
     guest = next(k for k in CAST if CAST[k].get("kind") != "catvet")
     x, y, walking = char_pos(guest, t)
     dist = WALK_D - math.dist((x, y), HOME.get(guest, (x, y)))
@@ -436,12 +438,12 @@ def pose_pets(t, f):
         if on_table:
             P["root"].location = (TABLE[0], TABLE[1], TABLE[2] + (0.1 if STATION == "bath" else 0.03))
             P["root"].rotation_euler = (0, 0, math.pi + 0.25 * SIDE + 0.12 * math.sin(t * 1.3))   # towards the camera behind the table
-            s *= 0.72 if kind == "dog" else 0.8
+            s *= 0.58 if kind == "dog" else 0.74
         else:
             step = 0.07 * abs(math.sin(dist * 6)) if walking and kind != "fish" else 0.0
             P["root"].location = (x - HOME[guest][0], y - 0.55, hop + step)
             P["root"].rotation_euler = (0, 0, heading(guest, t) if walking else look * 0.6)
-        s = s if on_table == care else 0.001
+        s = s if on_table == care and not (face_shot and not on_table) else 0.001
         P["root"].scale = (s, s, s)
         swing = math.sin(dist * 9) * 0.6 if walking and not on_table else 0.0
         for k, leg in enumerate(P["legs"]):

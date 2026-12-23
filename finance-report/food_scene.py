@@ -145,8 +145,8 @@ WALLS = [(70, 52, 60), (60, 56, 76), (84, 60, 52), (56, 66, 74)]
 WOOD, WOOD2 = (150, 104, 68), (120, 82, 54)
 # sky colour (linear), its strength, sun strength, sun colour, sun angles (x, z in degrees), front lamp, glow threshold
 LIGHT = {
-    "clinic": ((0.86, 0.95, 0.95), 0.6, 2.0, (1.0, 0.95, 0.88), (42, -30), 90, 2.6),
-    "living": ((0.98, 0.88, 0.74), 0.55, 2.1, (1.0, 0.88, 0.7), (42, 30), 100, 2.6),
+    "clinic": ((0.62, 0.92, 1.0), 0.75, 2.4, (1.0, 0.95, 0.88), (42, -30), 90, 2.6),
+    "living": ((1.0, 0.84, 0.6), 0.75, 2.4, (1.0, 0.88, 0.7), (42, 30), 100, 2.6),
     "park": ((0.25, 0.60, 1.0), 0.95, 2.9, (1.0, 0.95, 0.84), (50, 35), 60, 2.6),
     "market": ((0.03, 0.025, 0.06), 1.0, 0.35, (0.55, 0.62, 1.0), (55, 30), 320, 0.9),
     "river": ((0.25, 0.60, 1.0), 1.0, 2.6, (1.0, 0.93, 0.8), (48, 35), 60, 2.6),
@@ -155,7 +155,9 @@ LIGHT = {
     "field": ((0.22, 0.55, 1.0), 0.95, 2.9, (1.0, 0.82, 0.55), (58, -40), 60, 2.6),
     "mountain": ((0.035, 0.05, 0.13), 1.0, 0.6, (0.6, 0.7, 1.0), (50, -35), 300, 0.9),
 }
-EXPOSURE = {"river": 0.7, "beach": 0.5, "kitchen": 0.75, "field": 0.65, "clinic": 0.7, "living": 0.7, "park": 0.65}.get(PLACE, 0.0)    # daytime is brighter
+EXPOSURE = {"river": 0.7, "beach": 0.5, "kitchen": 0.75, "field": 0.65, "clinic": 1.0, "living": 0.95, "park": 0.8}.get(PLACE, 0.0)    # daytime is brighter
+if PETS and PLACE == "beach":      # the food channel's beach is at sunset, the pets' beach is in the daytime
+    LIGHT["beach"], EXPOSURE = ((0.25, 0.62, 1.0), 1.0, 2.8, (1.0, 0.94, 0.82), (48, 30), 60, 2.6), 0.7
 NIGHT = PLACE in ("market", "mountain")
 FOLK_LANES, FOLK_BOATS = [], False    # y positions where people walk past behind the stall
 

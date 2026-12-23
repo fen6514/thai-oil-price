@@ -121,7 +121,7 @@ def to_story(data, n):
     def react(k, shot, tags=()):
         said = scenes[k]["bubble"].strip()
         asks = said.endswith("?") or any(w in said for w in ("ไหน", "อะไร", "ยังไง", "ไหม", "เหรอ", "ทำไม"))
-        kid(("เอ๊ะ! " if asks else wow[k % len(wow)]) + said, shot, tags)
+        kid(("เอ๊ะ! " if asks else "" if k == 0 else wow[k % len(wow)]) + said, shot, tags)
 
     last = len(scenes) - 1
     fmt = look["format"]
