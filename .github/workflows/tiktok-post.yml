@@ -4,7 +4,7 @@ name: TikTok post
 #  - money account: money fact and 3D town take turns. The draft is sent as soon as that day's
 #    clip is finished (workflow_run below); the evening times are only backups
 #  - food account: sent by the "TikTok food clip" workflow right after it makes the clip
-#    (scheduled runs here only do the money account; choose food/both by hand if needed)
+#    (scheduled runs here only do the money account; choose food/pets/all by hand if needed)
 # GitHub sometimes starts scheduled runs hours late; a late run skips an account that
 # already got its draft for the latest posting day (e.g. sent by hand). Can also be run by hand.
 on:
@@ -20,8 +20,8 @@ on:
       account:
         description: "Which TikTok account(s)"
         type: choice
-        options: [both, money, food]
-        default: both
+        options: [all, money, food, pets]
+        default: all
       clip:
         description: "Money account only: which clip (the latest one made). auto = today's turn (money fact / 3D town take turns)"
         type: choice
@@ -73,7 +73,7 @@ jobs:
           mkdir -p tt-store
           if git fetch -q --depth 1 origin tiktok-store 2>/dev/null; then git archive FETCH_HEAD | tar -x -C tt-store; fi
       - name: Money account
-        if: ${{ (inputs.account || 'both') != 'food' }}
+        if: ${{ contains('all money', inputs.account || 'all') }}
         env:   # scheduled runs have no inputs, so these are the schedule's settings
           HOW: ${{ inputs.how || 'draft' }}
           MODE: ${{ inputs.mode || 'sandbox' }}
@@ -89,7 +89,7 @@ jobs:
             python finance-report/tiktok_post.py post --account money --mode "$MODE" --clip "$CLIP" --privacy "$PRIVACY" $SKIP
           fi
       - name: Food account
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.account || 'both') != 'money' }}   # still runs if the money one failed
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && contains('all food', inputs.account || 'all') }}   # still runs if the money one failed
         env:
           HOW: ${{ inputs.how || 'draft' }}
           MODE: ${{ inputs.mode || 'sandbox' }}
@@ -101,6 +101,20 @@ jobs:
             python finance-report/tiktok_post.py draft --account food --mode "$MODE" --clip auto
           else
             python finance-report/tiktok_post.py post --account food --mode "$MODE" --clip auto --privacy "$PRIVACY"
+          fi
+      - name: Pets account
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.account == 'pets' }}
+        env:
+          HOW: ${{ inputs.how || 'draft' }}
+          MODE: ${{ inputs.mode || 'sandbox' }}
+          PRIVACY: ${{ inputs.privacy || 'SELF_ONLY' }}
+        run: |
+          if [ "$HOW" = "check" ]; then
+            python finance-report/tiktok_post.py draft --account pets --mode "$MODE" --check
+          elif [ "$HOW" = "draft" ]; then
+            python finance-report/tiktok_post.py draft --account pets --mode "$MODE" --clip auto
+          else
+            python finance-report/tiktok_post.py post --account pets --mode "$MODE" --clip auto --privacy "$PRIVACY"
           fi
       - name: Save the renewed encrypted login
         if: always()

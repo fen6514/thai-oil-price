@@ -1,10 +1,16 @@
 name: TikTok food looks test
 
-# Run by hand after changing the food cartoon: films only 10 still pictures for each of 12 looks
-# (places, cameras, guests, story styles) and puts one picture sheet per look on the "food-looks"
+# Run by hand after changing the food or pets cartoon: films only 10 still pictures for each of 12 looks
+# (places, cameras, guests, story styles) and puts one picture sheet per look on the "food-looks" (or "pet-looks")
 # branch. Sends nothing to TikTok or LINE and doesn't use up any fact.
 on:
   workflow_dispatch:
+    inputs:
+      channel:
+        description: "Which channel"
+        type: choice
+        options: [food, pet]
+        default: food
 
 permissions:
   contents: write
@@ -16,9 +22,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 5, 9, 13, 14, 15, 16, 17, 18, 19]
+        n: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13]
     env:
       FOOD_LOOK: ${{ matrix.n }}
+      PET_LOOK: ${{ matrix.n }}
+      CH: ${{ inputs.channel }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -39,14 +47,14 @@ jobs:
           done
           pip install --quiet --upgrade pillow matplotlib edge-tts gTTS pythainlp
       - name: Story and voices
-        run: python finance-report/food_story.py voice
+        run: python finance-report/${CH}_story.py voice
       - name: Film 10 stills
         run: |
-          ./blender-app/blender -b --factory-startup -noaudio --python-exit-code 1 -P finance-report/food_scene.py -- finance-report/food-out --stills 10 | grep -v "^Fra:" | grep -v "^Saved:"
+          ./blender-app/blender -b --factory-startup -noaudio --python-exit-code 1 -P finance-report/food_scene.py -- finance-report/${CH}-out --stills 10 | grep -v "^Fra:" | grep -v "^Saved:"
       - name: Subtitles and cards
         run: |
-          python finance-report/food_story.py video
-          mkdir sheet && cp finance-report/food-out/frames.jpg "sheet/look-${{ matrix.n }}.jpg"
+          python finance-report/${CH}_story.py video
+          mkdir sheet && cp finance-report/${CH}-out/frames.jpg "sheet/look-${{ matrix.n }}.jpg"
       - uses: actions/upload-artifact@v4
         with:
           name: look-${{ matrix.n }}
@@ -65,8 +73,8 @@ jobs:
           path: looks
       - run: |
           cd looks && ls
-          git init -q -b food-looks
+          git init -q -b ${{ inputs.channel }}-looks
           git config user.name "tiktok-clip-bot"
           git config user.email "actions@users.noreply.github.com"
           git add . && git commit -q -m "Food looks test"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" food-looks
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ${{ inputs.channel }}-looks

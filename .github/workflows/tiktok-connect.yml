@@ -10,9 +10,9 @@ on:
         options: [sandbox, live]
         default: sandbox
       account:
-        description: "Which channel is this TikTok account? (money = หมูออม, food = น้องข้าวหอม)"
+        description: "Which channel is this TikTok account? (money = หมูออม, food = หมูเชฟ, pets = หมอเหมียว)"
         type: choice
-        options: [money, food]
+        options: [money, food, pets]
         default: money
       code:
         description: "Paste the one-time code from the TikTok connect page"

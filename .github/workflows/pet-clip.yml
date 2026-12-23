@@ -1,0 +1,235 @@
+name: TikTok pets clip
+
+# Mon/Wed/Fri: a 3D cartoon where หมอเหมียว (a cat vet) tells one pet fact (data/pet_facts.json) -
+# each time another place, camera style, guest, pet and story style. Then the clip goes to the pets
+# account's TikTok inbox as a draft (caption to my LINE). Same steps as "TikTok food clip".
+# Scheduled runs do nothing until the pets TikTok account is connected, or if today's draft was sent.
+on:
+  schedule:
+    - cron: "47 0 * * 1,3,5"   # 07:47 Bangkok time, Mon/Wed/Fri (after the food clip). Early, because GitHub can start hours late
+    - cron: "47 13 * * 1,3,5"  # backup 20:47
+    - cron: "47 15 * * 1,3,5"  # backup 22:47
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: "Make the clip only (don't send it to TikTok, don't save the topic as used)"
+        type: boolean
+        default: false
+      line_video:
+        description: "Also send the video itself to my LINE"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # pet-clips branch, used topics, encrypted TikTok login
+
+env:
+  PARTS: 20
+  # Blender download: official site first, then two mirrors, each tried a few times
+  GET_BLENDER: |
+    set -e
+    F=Blender4.2/blender-4.2.3-linux-x64.tar.xz
+    for base in https://download.blender.org/release https://ftp.nluug.nl/pub/graphics/blender/release https://mirrors.ocf.berkeley.edu/blender/release; do
+      if curl -sSfL --retry 3 --retry-delay 15 --retry-all-errors -o blender.tar.xz "$base/$F"; then break; fi
+      echo "download from $base failed - trying the next place"; rm -f blender.tar.xz
+    done
+    [ -s blender.tar.xz ] || { echo "could not download Blender"; exit 1; }
+    tar -xf blender.tar.xz && rm -rf blender-app && mv blender-4.2.3-linux-x64 blender-app && rm blender.tar.xz
+
+jobs:
+  turn:   # scheduled runs: skip everything if today's pets draft was already sent
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: check
+        run: |
+          GO=true
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            pip install --quiet cryptography
+            mkdir -p tt-store
+            if git fetch -q --depth 1 origin tiktok-store 2>/dev/null; then git archive FETCH_HEAD | tar -x -C tt-store; fi
+            [ -f tt-store/token-sandbox-pets.bin ] || { echo "pets account not connected yet"; GO=false; }
+            python -c "import sys; sys.argv=['x']; import importlib.util as u; s=u.spec_from_file_location('tp','finance-report/tiktok_post.py'); m=u.module_from_spec(s); s.loader.exec_module(m); m.ACCOUNT='pets'; sys.exit(1 if m.already_sent('sandbox') else 0)" || GO=false
+          fi
+          echo "go=$GO" >> "$GITHUB_OUTPUT"
+
+  voice:
+    needs: turn
+    if: needs.turn.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: |
+          sudo timeout -k 10 120 apt-get update -qq || echo "package list update too slow - using the existing list"
+          ok=; for try in 1 2 3; do sudo timeout -k 10 240 apt-get install -y -qq ffmpeg > /dev/null && ok=1 && break; echo "install stuck - trying again"; sudo dpkg --configure -a || true; done; [ -n "$ok" ]
+          pip install --quiet --upgrade pillow matplotlib edge-tts gTTS pythainlp
+      - name: Pick the next pet fact, record the voices and music
+        run: python finance-report/pet_story.py voice
+      - name: Blender kept from an earlier run?
+        id: blender
+        uses: actions/cache@v4
+        with:
+          path: blender-app
+          key: blender-4.2.3-linux
+      - name: Download Blender once (the film computers copy it from GitHub's cache)
+        if: steps.blender.outputs.cache-hit != 'true'
+        run: bash -c "$GET_BLENDER"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice
+          path: |
+            finance-report/pet-out/voice.wav
+            finance-report/pet-out/timeline.json
+          retention-days: 1
+
+  film:
+    needs: voice
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false   # one part having trouble doesn't stop the others
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: voice
+          path: finance-report/pet-out
+      - name: Get Blender from GitHub's cache
+        id: blender
+        uses: actions/cache/restore@v4
+        with:
+          path: blender-app
+          key: blender-4.2.3-linux
+      - name: Install Blender (free 3D program)
+        run: |
+          sudo timeout -k 10 120 apt-get update -qq || echo "package list update too slow - using the existing list"
+          ok=; for try in 1 2 3; do sudo timeout -k 10 240 apt-get install -y -qq libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libxext6 libx11-6 libgl1 libsm6 libegl1 > /dev/null && ok=1 && break; echo "install stuck - trying again"; sudo dpkg --configure -a || true; done; [ -n "$ok" ]
+          [ -x blender-app/blender ] || bash -c "$GET_BLENDER"
+      - name: Film part ${{ matrix.part }}
+        run: |
+          ./blender-app/blender -b --factory-startup -noaudio -P finance-report/food_scene.py -- finance-report/pet-out --part ${{ matrix.part }} --parts $PARTS | grep -v "^Fra:" | grep -v "^Saved:" || true
+          ls finance-report/pet-out/render | wc -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.part }}
+          path: finance-report/pet-out/render
+          retention-days: 1
+
+  finish:
+    needs: film
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency:
+      group: repo-push
+      cancel-in-progress: false
+    env:
+      TIKTOK_SECRET: ${{ secrets.TIKTOK_SANDBOX_SECRET }}
+      GH_TOKEN: ${{ github.token }}   # to read the newest clip (the public link can be minutes old)
+      FINANCE_LINE_TOKEN: ${{ secrets.FINANCE_LINE_TOKEN }}   # to send the caption to my LINE
+      LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools and fonts
+        run: |
+          sudo timeout -k 10 120 apt-get update -qq || echo "package list update too slow - using the existing list"
+          ok=; for try in 1 2 3; do sudo timeout -k 10 240 apt-get install -y -qq ffmpeg fonts-thai-tlwg fonts-noto-color-emoji libraqm0 libfribidi0 > /dev/null && ok=1 && break; echo "install stuck - trying again"; sudo dpkg --configure -a || true; done; [ -n "$ok" ]
+          mkdir -p finance-report/fonts
+          for f in Kanit-SemiBold Kanit-Regular; do
+            curl -sSfL -o "finance-report/fonts/$f.ttf" "https://github.com/google/fonts/raw/main/ofl/kanit/$f.ttf" || echo "could not download $f"
+          done
+          pip install --quiet --upgrade pillow matplotlib cryptography pythainlp
+      - name: Get the saved (encrypted) logins
+        run: |
+          mkdir -p tt-store
+          if git fetch -q --depth 1 origin tiktok-store 2>/dev/null; then git archive FETCH_HEAD | tar -x -C tt-store; fi
+      - name: Sent meanwhile by another run? Then stop here
+        id: again
+        run: |
+          GO=true
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            python -c "import sys; sys.argv=['x']; import importlib.util as u; s=u.spec_from_file_location('tp','finance-report/tiktok_post.py'); m=u.module_from_spec(s); s.loader.exec_module(m); m.ACCOUNT='pets'; sys.exit(1 if m.already_sent('sandbox') else 0)" || GO=false
+          fi
+          echo "go=$GO" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.again.outputs.go == 'true'
+        with:
+          name: voice
+          path: finance-report/pet-out
+      - uses: actions/download-artifact@v4
+        if: steps.again.outputs.go == 'true'
+        with:
+          pattern: frames-*
+          merge-multiple: true
+          path: finance-report/pet-out/render
+      - name: Add subtitles, fact cards and sound
+        if: steps.again.outputs.go == 'true'
+        run: python finance-report/pet_story.py video
+      - name: Keep a copy on the run page (download from "Artifacts")
+        if: steps.again.outputs.go == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pet-clip
+          path: |
+            finance-report/pet-out/clip.mp4
+            finance-report/pet-out/frames.jpg
+            finance-report/pet-out/caption.txt
+          retention-days: 7
+      - name: Put the clip on the "pet-clips" branch (only the latest clip is kept)
+        if: steps.again.outputs.go == 'true'
+        run: |
+          cd finance-report/pet-out
+          VIDEO=$(python -c "import json;print(json.load(open('meta.json'))['video'])")
+          COVER=$(python -c "import json;print(json.load(open('meta.json'))['cover'])")
+          mkdir publish && cp clip.mp4 "publish/$VIDEO" && cp cover.jpg "publish/$COVER"
+          cp clip.mp4 publish/latest.mp4 && cp caption.txt publish/caption.txt && cp meta.json publish/meta.json
+          cp frames.jpg publish/frames.jpg
+          cd publish
+          git init -q -b pet-clips
+          git config user.name "tiktok-clip-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -q -m "Latest pets clip"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" pet-clips
+      - name: Remember the topic (so it isn't repeated)
+        if: ${{ steps.again.outputs.go == 'true' && !inputs.preview }}
+        run: |
+          python finance-report/pet_story.py advance
+          git config user.name "tiktok-clip-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add finance-report/data/pet_history.json
+          git diff --cached --quiet || git commit -q -m "Pet topic used"
+          git pull --rebase --quiet
+          git push -q
+      - name: Send it to the pets account's TikTok inbox
+        if: ${{ steps.again.outputs.go == 'true' && !inputs.preview }}
+        run: |
+          sleep 20   # let the new clip appear on raw.githubusercontent.com
+          python finance-report/tiktok_post.py draft --account pets --mode sandbox --clip auto
+      - name: Send the video to my LINE
+        if: ${{ steps.again.outputs.go == 'true' && inputs.line_video }}
+        run: |
+          sleep 10
+          python finance-report/pet_story.py --send
+      - name: Save the renewed encrypted login
+        if: ${{ always() && steps.again.outputs.go == 'true' && !inputs.preview }}
+        run: |
+          cd tt-store
+          [ -n "$(ls -A)" ] || exit 0
+          git init -q -b tiktok-store
+          git config user.name "tiktok-poster-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -q -m "Renew encrypted TikTok login"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" tiktok-store
