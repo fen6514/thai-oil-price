@@ -73,7 +73,9 @@ def next_number():
     if os.environ.get("PET_LOOK", "").strip():
         return int(os.environ["PET_LOOK"])
     past = fc.past_topics()
-    return past[-1].get("n", len(past) - 1) + 1 if past else 0
+    if past and "next" in past[-1]:      # a chosen look for the next clip (written in pet_history.json by hand)
+        return int(past[-1]["next"])
+    return max(h.get("n", i) for i, h in enumerate(past)) + 1 if past else 0
 
 
 def make_look(n, data):
