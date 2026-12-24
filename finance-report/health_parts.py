@@ -158,6 +158,15 @@ def rooftop():
 
 
 # ---------- โค้ชหมู, the pig coach ----------
+HEART = ("0110110", "1111111", "1111111", "0111110", "0011100", "0001000")
+
+
+def heart(name, x, y, z, s, parent=None):
+    """A pixel heart: x, z = its middle, s = size of one pixel."""
+    cubes(name, [(((c - 3) * s, 0, (2.5 - r) * s), (s * 1.02, 0.03, s * 1.02)) for r, row in enumerate(HEART)
+                 for c, on in enumerate(row) if on == "1"], (240, 70, 84), loc=(x, y, z), parent=parent)
+
+
 def coach_pig(key):
     skin, dark = (250, 192, 192), (236, 148, 154)
     root = empty(key)
@@ -172,8 +181,7 @@ def coach_pig(key):
     box(f"{key}hem", (0.87, 0.53, 0.08), (0, 0, 0.62), NAVY, root)
     for s in (-1, 1):
         box(f"{key}side{s}", (0.03, 0.4, 0.8), (s * 0.43, 0, 0.99), NAVY, root)
-    for dx, dz, w in ((-0.07, 0.05, 0.12), (0.07, 0.05, 0.12), (0, -0.02, 0.2), (0, -0.09, 0.1)):   # a heart on the shirt
-        box(f"{key}hr{dx}{dz}", (w, 0.02, 0.08), (dx - 0.22, -0.27, 1.16 + dz), (240, 80, 90), root)
+    heart(f"{key}hr", -0.25, -0.265, 1.02, 0.036, root)                                    # a heart on the shirt
     for s in (-1, 1):                                                                       # whistle on a cord
         box(f"{key}cord{s}", (0.035, 0.03, 0.36), (s * 0.11, -0.275, 1.2), (240, 60, 70), root, rot=(0, -s * 0.5, 0))
     box(f"{key}whis", (0.13, 0.08, 0.09), (0, -0.3, 1.0), (255, 210, 60), root)
@@ -226,8 +234,7 @@ def health_corner():
         cyl(f"bnp{dx}", 0.045, 3.4, (cx + dx, cy + 0.35, 1.7), (220, 224, 230), segs=8)
     box("bnr", (2.8, 0.06, 0.8), (cx, cy + 0.33, 2.95), (255, 255, 255))
     box("bnr2", (2.8, 0.07, 0.1), (cx, cy + 0.33, 2.58), LIME)
-    for dx, dz, w in ((-0.11, 0.1, 0.2), (0.11, 0.1, 0.2), (0, -0.02, 0.36), (0, -0.13, 0.2), (0, -0.21, 0.08)):
-        box(f"bnh{dx}{dz}", (w, 0.05, 0.13), (cx - 0.95 + dx, cy + 0.29, 2.99 + dz), (240, 70, 90))
+    heart("bnh", cx - 0.95, cy + 0.28, 3.0, 0.075)
     for k, (dx, h) in enumerate(((-0.45, 0.05), (-0.25, 0.05), (-0.1, 0.2), (0.02, 0.5), (0.14, 0.32), (0.27, 0.05), (0.47, 0.05),
                                  (0.66, 0.05), (0.8, 0.24), (0.92, 0.42), (1.05, 0.05), (1.2, 0.05))):     # heartbeat line
         box(f"bnl{k}", (0.15 if h < 0.1 else 0.07, 0.05, h), (cx + dx, cy + 0.29, 2.99), (60, 170, 120))
@@ -242,10 +249,11 @@ def health_treat(kind, parent):
         box("trs", (0.03, 0.03, 0.12), (0, 0, 0.38), (110, 76, 50), parent)
         box("trl", (0.14, 0.07, 0.03), (0.08, 0, 0.42), (100, 190, 80), parent, rot=(0, -0.4, 0))
     elif kind == "banana":
-        for k in range(5):
-            a = -0.9 + k * 0.45
-            box(f"trb{k}", (0.15, 0.13, 0.12), (0.26 * math.sin(a), 0, 0.4 - 0.26 * math.cos(a)),
-                (255, 220, 70) if 0 < k < 4 else (150, 116, 60), parent, rot=(0, -a, 0))
+        for k in range(7):
+            a = -1.05 + k * 0.35
+            tip = k in (0, 6)
+            box(f"trb{k}", (0.09, 0.07, 0.07) if tip else (0.13, 0.13, 0.13), (0.27 * math.sin(a), 0, 0.42 - 0.27 * math.cos(a)),
+                (130, 96, 50) if tip else (255, 214, 40), parent, rot=(0, -a, 0))
     elif kind == "salad":
         cyl("trbowl", 0.17, 0.15, (0, 0, 0.08), (250, 250, 246), parent, r2=0.26, segs=24)
         for k in range(9):
@@ -333,7 +341,7 @@ def move_pose(k, t, P):
         turn = 0.22 * math.sin(ph)
         for s, a, l in zip((-1, 1), arms, legs):
             hit = max(0.0, s * math.sin(ph)) ** 0.6
-            a[0], a[2] = -2.15 + 0.6 * hit, -s * 0.5 * (1 - hit)
+            a[0], a[2] = -1.3 - 0.27 * hit, -s * 0.35 * (1 - hit)      # fists stay below the face
             l[0] = s * 0.18
         z += 0.03 * abs(math.sin(ph))
     elif mv == "drink":

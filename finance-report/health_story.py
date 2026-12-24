@@ -181,7 +181,7 @@ def voice():
     n = next_number()
     if os.environ.get("HEALTH_LOOK", "").strip():     # looks test: a different fact for each look
         facts = json.loads(fc.FACTS.read_text(encoding="utf-8"))
-        data = facts[(n * 5 + 1) % len(facts)]
+        data = facts[(n * 5) % len(facts)]
     else:
         data = fc.next_fact()
     print(f"health fact: {data['title']}")
