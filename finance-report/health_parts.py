@@ -321,7 +321,7 @@ def move_pose(k, t, P):
             l[0] = -1.15 * max(0.0, s * math.sin(ph))
             a[0] = 0.95 * s * math.sin(ph)
     elif mv == "stretch":
-        lean = 0.24 * math.sin(math.tau * t / 3.4)
+        lean = 0.16 * math.sin(math.tau * t / 3.4)
         for s, a in zip((-1, 1), arms):
             a[1] = -s * 2.85
         head = -0.05
