@@ -26,10 +26,12 @@ CLIENT_KEYS = {"sandbox": "sbaw0hp41nhzsf501r", "live": "awti05xhd1gs1zw2"}
 REDIRECT_URI = "https://fen6514.github.io/thai-oil-price/callback.html"
 API = "https://open.tiktokapis.com"
 REPO_RAW = "https://raw.githubusercontent.com/fen6514/thai-oil-price"
-CLIPS = {"money-fact": "fact-clips", "news": "clips", "3d-town": "town-clips", "food": "food-clips", "pets": "pet-clips"}
+CLIPS = {"money-fact": "fact-clips", "news": "clips", "3d-town": "town-clips", "food": "food-clips", "pets": "pet-clips",
+         "health": "health-clips"}
 # Each TikTok account (channel) has its own saved login. "money" = the first account (หมูออม).
-ACCOUNTS = {"money": "ช่องการเงิน (หมูออม)", "food": "ช่องอาหาร (หมูเชฟ)", "pets": "ช่องสัตว์เลี้ยง (หมอหมู)"}
-ONE_CLIP = ("food", "pets")   # channels with one kind of clip (same name as the account)
+ACCOUNTS = {"money": "ช่องการเงิน (หมูออม)", "food": "ช่องอาหาร (หมูเชฟ)", "pets": "ช่องสัตว์เลี้ยง (หมอหมู)",
+            "health": "ช่องสุขภาพ (โค้ชหมู)"}
+ONE_CLIP = ("food", "pets", "health")   # channels with one kind of clip (same name as the account)
 ACCOUNT = "money"   # set from --account
 STORE = Path(os.environ.get("TIKTOK_STORE", "tt-store"))
 MAX_SINGLE = 64 * 1024 * 1024

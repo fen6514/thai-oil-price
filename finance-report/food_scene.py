@@ -135,8 +135,11 @@ def empty(name, parent=None, loc=(0, 0, 0)):
 
 
 PETS = LOOK.get("channel") == "pets"
-if PETS:       # the pets channel uses the same film set with its own cast, table and places
+HEALTH = LOOK.get("channel") == "health"
+if PETS or HEALTH:       # these channels use the same film set with their own cast, table and places
     exec(compile((Path(__file__).resolve().parent / "pet_parts.py").read_text(encoding="utf-8"), "pet_parts.py", "exec"), globals())
+if HEALTH:
+    exec(compile((Path(__file__).resolve().parent / "health_parts.py").read_text(encoding="utf-8"), "health_parts.py", "exec"), globals())
 
 # ---------- the places (each clip is somewhere else) ----------
 AWNING = [(220, 60, 60), (40, 150, 90), (250, 170, 40), (60, 120, 220), (230, 90, 160), (150, 90, 210)]
@@ -158,6 +161,9 @@ LIGHT = {
 EXPOSURE = {"river": 0.7, "beach": 0.5, "kitchen": 0.75, "field": 0.65, "clinic": 1.0, "living": 0.95, "park": 0.8}.get(PLACE, 0.0)    # daytime is brighter
 if PETS and PLACE == "beach":      # the food channel's beach is at sunset, the pets' beach is in the daytime
     LIGHT["beach"], EXPOSURE = ((0.25, 0.62, 1.0), 1.0, 2.8, (1.0, 0.94, 0.82), (48, 30), 60, 2.6), 0.7
+if HEALTH:
+    LIGHT.update(HEALTH_LIGHT)
+    EXPOSURE = HEALTH_EXPOSURE.get(PLACE, 0.7)
 NIGHT = PLACE in ("market", "mountain")
 FOLK_LANES, FOLK_BOATS = [], False    # y positions where people walk past behind the stall
 
@@ -598,6 +604,9 @@ CY = STALL_Y + 0.1
 if PETS:                     # the vet's exam table (pet_parts.py)
     PESTLE, FLAME_UP = None, 0.0
     FLAMES, STEAM = pet_counter()
+elif HEALTH:                 # weights, bottles and a banner (health_parts.py)
+    PESTLE, FLAME_UP = None, 0.0
+    FLAMES, STEAM = health_corner()
 else:
     SIGN = {"market": (255, 200, 90), "river": (255, 235, 190), "beach": (120, 235, 230), "kitchen": None,
             "field": None, "mountain": (255, 170, 90)}[PLACE]
@@ -788,7 +797,7 @@ def chef_pig(key):
     return P
 
 
-PARTS = {k: chef_pig(k) if c.get("kind") == "pig" else pig_vet(k) if c.get("kind") == "pigvet" else robot(k, c) if c.get("kind") == "robot" else human(k, c)
+PARTS = {k: chef_pig(k) if c.get("kind") == "pig" else pig_vet(k) if c.get("kind") == "pigvet" else coach_pig(k) if c.get("kind") == "pigcoach" else robot(k, c) if c.get("kind") == "robot" else human(k, c)
          for k, c in CAST.items()}
 for k, c in CAST.items():
     PARTS[k]["root"].scale = (c.get("scale", 1.0),) * 3
@@ -822,6 +831,9 @@ food_c, bits_c, HOT = tuple(DISH["food"]), tuple(DISH["bits"]), DISH["kind"] in 
 if PETS:
     HOT = False
     treat(DISH["kind"], dish)
+elif HEALTH:
+    HOT = False
+    health_treat(DISH["kind"], dish)
 elif DISH["kind"] == "glass":
     cyl("dishglass", 0.13, 0.36, (0, 0, 0.18), food_c, dish, r2=0.16, segs=20)
     cyl("dishfoam", 0.16, 0.07, (0, 0, 0.39), bits_c, dish, segs=20)
@@ -842,6 +854,8 @@ else:
         box(f"dishbit{k}", (0.07, 0.07, 0.05), (0.13 * math.cos(k * 1.05), 0.13 * math.sin(k * 1.05), 0.18),
             bits_c if k % 2 else (230, 60, 50), dish)
 PETS_ON_SET = make_pets() if PETS else ()
+if HEALTH:
+    make_gear()
 DISH_STEAM = [box(f"dsteam{k}", (0.07, 0.07, 0.07), (0, 0, 0.2), (245, 245, 250), dish, emit=0.6) for k in range(4)]
 
 SPARKS = []
@@ -992,6 +1006,8 @@ def pose(k, t, f):
     objs = [(P["root"], ("location", "rotation_euler")), (P["head"], ("rotation_euler",)),
             (P["mouth"], ("scale",))] + [(o, ("rotation_euler",)) for o in P["legs"] + P["arms"]] + \
            [(o, ("scale",)) for o in P["eyes"]]
+    if HEALTH:               # exercising together (health_parts.py)
+        objs += move_pose(k, t, P)
     for ob, props in objs:
         for p in props:
             ob.keyframe_insert(p, frame=f)
@@ -1083,6 +1099,8 @@ def view(t):
         return (x - s * (1.55 + 0.15 * p), y - 2.0 + 0.15 * p, 1.85), (x, y, up), 36, 2.0
     if kind == "pet":
         return pet_view(p)
+    if kind == "move":
+        return move_view(name, p)
     wx = WOK[0]
     if name == "cook":
         if CAM == "orbit":                       # swings round behind the counter
@@ -1219,7 +1237,7 @@ if "--stills" in ARGS:     # looks test: only a few frames, spread over the clip
     FRAMES = sorted({min(N, 1 + int(N * (k + 0.5) / count)) for k in range(count)})
 
 # ---------- animate only this part's frames ----------
-chef_key = next((k for k, c in CAST.items() if c.get("kind") in ("pig", "pigvet")), None)
+chef_key = next((k for k, c in CAST.items() if c.get("kind") in ("pig", "pigvet", "pigcoach")), None)
 kid_key = next((k for k in CAST if k != chef_key), None)
 for f in FRAMES:
     t = (f - 1) / FPS
@@ -1234,7 +1252,7 @@ for f in FRAMES:
         fo.scale = (1.0 + 0.6 * fl, 1.0 + 0.6 * fl, h)
         fo.keyframe_insert("scale", frame=f)
     fire.data.energy = (12 if STATION == "grill" else 24) + 8 * math.sin(t * 15) + 80 * FLAME_UP * fl
-    if PETS:
+    if PETS or HEALTH:
         fire.data.energy = 0.0
     fire.data.keyframe_insert("energy", frame=f)
     for ob, (bx, by, bz), off in STEAM:

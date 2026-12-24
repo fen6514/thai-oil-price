@@ -95,6 +95,12 @@ def effect(audio, kind, t):
         for k in range(9):
             f = rnd.randint(420, 900)
             tone(audio, t + 0.3 + k * 0.17, 0.09, f, f * 1.7, 1500, 26)
+    elif kind == "move":     # exercising together: a short whistle, then a light beat
+        for k in range(2):
+            tone(audio, t + 0.02 + k * 0.16, 0.12, 2300, 2450, 1100, 9)
+        for k in range(8):
+            tone(audio, t + 0.45 + k * 0.475, 0.12, 150, 70, 3600, 20)
+            tone(audio, t + 0.6875 + k * 0.475, 0.05, 1900, 1500, 700, 45)
     elif kind == "call":     # the pet says hello
         if PET_CALL == "dog":
             for k in range(2):
