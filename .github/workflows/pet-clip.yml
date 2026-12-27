@@ -15,6 +15,10 @@ on:
         description: "Make the clip only (don't send it to TikTok, don't save the topic as used)"
         type: boolean
         default: false
+      event:
+        description: "One-off event clip: its name in data/pet_events.json (empty = the next pet fact)"
+        type: string
+        default: ""
       line_video:
         description: "Also send the video itself to my LINE"
         type: boolean
@@ -73,6 +77,8 @@ jobs:
           ok=; for try in 1 2 3; do sudo timeout -k 10 240 apt-get install -y -qq ffmpeg > /dev/null && ok=1 && break; echo "install stuck - trying again"; sudo dpkg --configure -a || true; done; [ -n "$ok" ]
           pip install --quiet --upgrade pillow matplotlib edge-tts gTTS pythainlp
       - name: Pick the next pet fact, record the voices and music
+        env:
+          PET_EVENT: ${{ inputs.event }}
         run: python finance-report/pet_story.py voice
       - name: Blender kept from an earlier run?
         id: blender
