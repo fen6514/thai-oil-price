@@ -9,7 +9,7 @@ on:
       channel:
         description: "Which channel"
         type: choice
-        options: [food, pet, health]
+        options: [food, pet, health, beauty]
         default: food
 
 permissions:
@@ -27,6 +27,7 @@ jobs:
       FOOD_LOOK: ${{ matrix.n }}
       PET_LOOK: ${{ matrix.n }}
       HEALTH_LOOK: ${{ matrix.n }}
+      BEAUTY_LOOK: ${{ matrix.n }}
       CH: ${{ inputs.channel }}
     steps:
       - uses: actions/checkout@v4
