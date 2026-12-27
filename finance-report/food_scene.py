@@ -136,10 +136,13 @@ def empty(name, parent=None, loc=(0, 0, 0)):
 
 PETS = LOOK.get("channel") == "pets"
 HEALTH = LOOK.get("channel") == "health"
-if PETS or HEALTH:       # these channels use the same film set with their own cast, table and places
+BEAUTY = LOOK.get("channel") == "beauty"
+if PETS or HEALTH or BEAUTY:       # these channels use the same film set with their own cast, table and places
     exec(compile((Path(__file__).resolve().parent / "pet_parts.py").read_text(encoding="utf-8"), "pet_parts.py", "exec"), globals())
 if HEALTH:
     exec(compile((Path(__file__).resolve().parent / "health_parts.py").read_text(encoding="utf-8"), "health_parts.py", "exec"), globals())
+if BEAUTY:
+    exec(compile((Path(__file__).resolve().parent / "beauty_parts.py").read_text(encoding="utf-8"), "beauty_parts.py", "exec"), globals())
 
 # ---------- the places (each clip is somewhere else) ----------
 AWNING = [(220, 60, 60), (40, 150, 90), (250, 170, 40), (60, 120, 220), (230, 90, 160), (150, 90, 210)]
@@ -164,6 +167,9 @@ if PETS and PLACE == "beach":      # the food channel's beach is at sunset, the 
 if HEALTH:
     LIGHT.update(HEALTH_LIGHT)
     EXPOSURE = HEALTH_EXPOSURE.get(PLACE, 0.7)
+if BEAUTY:
+    LIGHT.update(BEAUTY_LIGHT)
+    EXPOSURE = BEAUTY_EXPOSURE.get(PLACE, 0.8)
 NIGHT = PLACE in ("market", "mountain")
 FOLK_LANES, FOLK_BOATS = [], False    # y positions where people walk past behind the stall
 
@@ -607,6 +613,9 @@ if PETS:                     # the vet's exam table (pet_parts.py)
 elif HEALTH:                 # weights, bottles and a banner (health_parts.py)
     PESTLE, FLAME_UP = None, 0.0
     FLAMES, STEAM = health_corner()
+elif BEAUTY:                 # the dressing table (beauty_parts.py)
+    PESTLE, FLAME_UP = None, 0.0
+    FLAMES, STEAM = beauty_corner()
 else:
     SIGN = {"market": (255, 200, 90), "river": (255, 235, 190), "beach": (120, 235, 230), "kitchen": None,
             "field": None, "mountain": (255, 170, 90)}[PLACE]
@@ -692,6 +701,8 @@ def human(key, c):
         arm = box(f"{key}arm{s}", (0.22, 0.26, 0.56), (s * 0.5, 0, 1.38), top, root, pivot=(0, 0, 0.5))
         box(f"{key}hand{s}", (0.2, 0.24, 0.16), (0, 0, -0.64), skin, arm)
         P["arms"].append(arm)
+    if c.get("skirt"):
+        box(f"{key}skirt", (0.84, 0.52, 0.3), (0, 0, 0.6), tuple(c["skirt"]), root)
     if c.get("bag"):
         box(f"{key}bag", (0.56, 0.22, 0.6), (0, 0.32, 1.05), tuple(c["bag"]), root)   # little backpack
     hp = empty(f"{key}neck", root, (0, 0, 1.4))
@@ -712,6 +723,19 @@ def human(key, c):
         box(f"{key}brim", (0.7, 0.34, 0.06), (0, -0.5, 0.7), cap, hp)
     elif hat == "straw":     # farmer's hat
         cyl(f"{key}straw", 0.72, 0.42, (0, 0, 0.88), cap, hp, r2=0.08, segs=18)
+    elif hat in ("long", "bob", "bun", "pony"):      # women's hair
+        box(f"{key}hairt", (0.84, 0.8, 0.18), (0, 0.02, 0.78), hair, hp)
+        box(f"{key}bang", (0.8, 0.08, 0.14), (0, -0.35, 0.66), hair, hp)
+        drop = {"long": 1.0, "bob": 0.66, "bun": 0.42, "pony": 0.42}[hat]
+        for s in (-1, 1):
+            box(f"{key}lock{s}", (0.09, 0.5, drop), (s * 0.41, 0.06, 0.8 - drop / 2), hair, hp)
+            ball(f"{key}erg{s}", 0.04, (s * 0.43, -0.26, 0.16), (240, 196, 100), hp)
+        box(f"{key}hairl", (0.84, 0.16, drop + 0.06), (0, 0.38, 0.8 - drop / 2), hair, hp)
+        if hat == "bun":
+            ball(f"{key}bun", 0.24, (0, 0.12, 1.04), hair, hp)
+        elif hat == "pony":
+            box(f"{key}tie", (0.2, 0.12, 0.2), (0, 0.5, 0.66), (250, 110, 150), hp)
+            box(f"{key}tail", (0.24, 0.2, 0.8), (0, 0.6, 0.28), hair, hp, rot=(0.18, 0, 0))
     else:                    # just hair, combed up
         box(f"{key}hairt", (0.82, 0.76, 0.18), (0, 0.02, 0.78), hair, hp)
         box(f"{key}quiff", (0.6, 0.24, 0.2), (0.08, -0.3, 0.9), hair, hp, rot=(0.25, 0, 0))
@@ -797,7 +821,7 @@ def chef_pig(key):
     return P
 
 
-PARTS = {k: chef_pig(k) if c.get("kind") == "pig" else pig_vet(k) if c.get("kind") == "pigvet" else coach_pig(k) if c.get("kind") == "pigcoach" else robot(k, c) if c.get("kind") == "robot" else human(k, c)
+PARTS = {k: chef_pig(k) if c.get("kind") == "pig" else pig_vet(k) if c.get("kind") == "pigvet" else coach_pig(k) if c.get("kind") == "pigcoach" else style_pig(k) if c.get("kind") == "pigstyle" else robot(k, c) if c.get("kind") == "robot" else human(k, c)
          for k, c in CAST.items()}
 for k, c in CAST.items():
     PARTS[k]["root"].scale = (c.get("scale", 1.0),) * 3
@@ -834,6 +858,9 @@ if PETS:
 elif HEALTH:
     HOT = False
     health_treat(DISH["kind"], dish)
+elif BEAUTY:
+    HOT = False
+    beauty_treat(DISH["kind"], dish)
 elif DISH["kind"] == "glass":
     cyl("dishglass", 0.13, 0.36, (0, 0, 0.18), food_c, dish, r2=0.16, segs=20)
     cyl("dishfoam", 0.16, 0.07, (0, 0, 0.39), bits_c, dish, segs=20)
@@ -856,7 +883,7 @@ else:
 PETS_ON_SET = make_pets() if PETS else ()
 if PETS and LOOK.get("event"):
     dress_up()
-if HEALTH:
+if HEALTH or BEAUTY:
     make_gear()
 DISH_STEAM = [box(f"dsteam{k}", (0.07, 0.07, 0.07), (0, 0, 0.2), (245, 245, 250), dish, emit=0.6) for k in range(4)]
 
@@ -1008,7 +1035,7 @@ def pose(k, t, f):
     objs = [(P["root"], ("location", "rotation_euler")), (P["head"], ("rotation_euler",)),
             (P["mouth"], ("scale",))] + [(o, ("rotation_euler",)) for o in P["legs"] + P["arms"]] + \
            [(o, ("scale",)) for o in P["eyes"]]
-    if HEALTH:               # exercising together (health_parts.py)
+    if HEALTH or BEAUTY:     # doing something together (health_parts.py / beauty_parts.py)
         objs += move_pose(k, t, P)
     for ob, props in objs:
         for p in props:
@@ -1239,7 +1266,7 @@ if "--stills" in ARGS:     # looks test: only a few frames, spread over the clip
     FRAMES = sorted({min(N, 1 + int(N * (k + 0.5) / count)) for k in range(count)})
 
 # ---------- animate only this part's frames ----------
-chef_key = next((k for k, c in CAST.items() if c.get("kind") in ("pig", "pigvet", "pigcoach")), None)
+chef_key = next((k for k, c in CAST.items() if c.get("kind") in ("pig", "pigvet", "pigcoach", "pigstyle")), None)
 kid_key = next((k for k in CAST if k != chef_key), None)
 for f in FRAMES:
     t = (f - 1) / FPS
@@ -1254,7 +1281,7 @@ for f in FRAMES:
         fo.scale = (1.0 + 0.6 * fl, 1.0 + 0.6 * fl, h)
         fo.keyframe_insert("scale", frame=f)
     fire.data.energy = (12 if STATION == "grill" else 24) + 8 * math.sin(t * 15) + 80 * FLAME_UP * fl
-    if PETS or HEALTH:
+    if PETS or HEALTH or BEAUTY:
         fire.data.energy = 0.0
     fire.data.keyframe_insert("energy", frame=f)
     for ob, (bx, by, bz), off in STEAM:
