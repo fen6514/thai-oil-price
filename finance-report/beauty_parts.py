@@ -12,7 +12,7 @@ BEAUTY_LIGHT = {     # same meaning as LIGHT in food_scene.py; everything here i
     "shopstreet": ((0.28, 0.62, 1.0), 0.95, 2.8, (1.0, 0.94, 0.84), (50, 35), 60, 2.6),
     "garden": ((0.30, 0.62, 1.0), 0.95, 2.8, (1.0, 0.92, 0.80), (52, -35), 60, 2.6),
 }
-BEAUTY_EXPOSURE = {"boutique": 0.9, "salon": 0.9, "closet": 0.9, "runway": 0.85, "shopstreet": 0.75, "garden": 0.75}
+BEAUTY_EXPOSURE = {"boutique": 0.55, "salon": 0.6, "closet": 0.55, "runway": 0.5, "shopstreet": 0.45, "garden": 0.45}
 
 
 # ---------- things that several places use ----------
@@ -461,7 +461,7 @@ def make_gear():
                     box(f"{k}ofs{j}{q}", (body[0] + 0.01, body[1] + 0.01, 0.08), (0, 0, 0.78 + q * 0.22), c2, e)
             elif j == 1:             # a big star on the front
                 for a in (0, math.pi / 4):
-                    box(f"{k}ofs{j}{a}", (0.28, 0.02, 0.28), (0, -body[1] / 2 - 0.01, 1.05), c2, e, rot=(0, a, 0))
+                    box(f"{k}ofs{j}{a}", (0.28, 0.02, 0.28), (0, -body[1] / 2 - 0.01 - 0.01 * a, 1.05), c2, e, rot=(0, a, 0))
             else:                    # dots
                 for q in range(9):
                     box(f"{k}ofs{j}{q}", (0.1, 0.02, 0.1), (-0.26 + (q % 3) * 0.26, -body[1] / 2 - 0.01, 0.74 + (q // 3) * 0.24), c2, e)
@@ -574,12 +574,12 @@ def move_view(name, p):
     e = smooth(p)
     if name.split("_", 1)[1] in ("wash", "cream", "spray", "mirror", "brush"):
         if CAM == "orbit":
-            return around(0, 0.1, 4.9, FLIP * (24 - 44 * e), 1.8), (0, 0.1, 1.5), 33, 4.0
+            return around(0, 0.1, 5.7, FLIP * (24 - 44 * e), 1.8), (0, 0.1, 1.45), 32, 4.0
         if CAM == "hero":
-            return (FLIP * (0.8 - 0.7 * p), -4.7 + 0.3 * p, 1.0), (0, 0.1, 1.58), 32, 4.0
+            return (FLIP * (0.8 - 0.7 * p), -5.5 + 0.3 * p, 0.95), (0, 0.1, 1.55), 31, 4.0
         if CAM == "diorama":
-            return (FLIP * (1.7 - 0.5 * p), -5.0 + 0.3 * p, 3.6), (0, 0.15, 1.3), 40, 2.4
-        return (FLIP * (0.4 - 0.6 * p), -4.9 + 0.3 * p, 1.8), (0, 0.1, 1.5), 33, 4.0
+            return (FLIP * (1.7 - 0.5 * p), -5.9 + 0.3 * p, 3.9), (0, 0.15, 1.25), 38, 2.4
+        return (FLIP * (0.4 - 0.6 * p), -5.7 + 0.3 * p, 1.8), (0, 0.1, 1.45), 32, 4.0
     if CAM == "orbit":
         return around(0, 0.0, 6.2, FLIP * (24 - 44 * e), 1.7), (0, 0.0, 1.32), 32, 5.6
     if CAM == "hero":
