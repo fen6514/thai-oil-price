@@ -346,7 +346,9 @@ def pet_counter():
         stall("chef", cx, cy, -1, rnd.choice([TEAL, (250, 170, 80), (240, 120, 140)]), w=2.6, sign=False, goods=False)
         lit = 2.5 if NIGHT else 0.4
         box("psign", (1.9, 0.1, 0.6), (cx, cy - 0.85, 3.05), (255, 250, 236), emit=lit)
-        for k in range(3):
+        if LOOK.get("event"):
+            words("pspt", "PET MARKET", 0.3, (cx, cy - 0.93, 3.05), RED)
+        for k in range(0 if LOOK.get("event") else 3):
             paw(f"psp{k}", cx + (k - 1) * 0.55, cy - 0.92, 3.03, 0.8, [TEAL, (240, 110, 120), (250, 170, 60)][k], emit=lit * 0.2)
     x, y, z = TABLE
     colour, src, n = (255, 150, 180), (x, y, z + 0.55), 3
@@ -387,6 +389,15 @@ def treat(kind, parent):
             box(f"trc{k}", (0.15 - k * 0.03, 0.15 - k * 0.03, 0.12), (0, 0, 0.32 - k * 0.11), (255, 140, 50), parent)
         for k in range(3):
             box(f"trl{k}", (0.05, 0.05, 0.22), (0.05 * (k - 1), 0, 0.46), (90, 180, 80), parent, rot=(0, 0.35 * (k - 1), 0))
+    elif kind == "bag":        # a shopping bag with a paw on it
+        box("trbag", (0.42, 0.24, 0.44), (0, 0, 0.22), RED, parent)
+        for s in (-1, 1):
+            box(f"trbh{s}", (0.03, 0.03, 0.18), (s * 0.1, 0, 0.52), (255, 255, 255), parent)
+        box("trbt", (0.23, 0.03, 0.03), (0, 0, 0.61), (255, 255, 255), parent)
+        for s in (-1, 1):
+            box(f"trbp{s}", (0.16, 0.02, 0.13), (0, s * 0.125, 0.18), (255, 255, 255), parent)
+            for k in (-1, 0, 1):
+                box(f"trbq{s}{k}", (0.06, 0.02, 0.07), (k * 0.085, s * 0.125, 0.3), (255, 255, 255), parent)
     elif kind == "ball":
         ball("trball", 0.2, (0, 0, 0.18), (240, 90, 100), parent)
         box("trbs", (0.41, 0.41, 0.07), (0, 0, 0.18), (255, 230, 110), parent)
@@ -417,6 +428,9 @@ def pose_pets(t, f):
     guest = next(k for k in CAST if CAST[k].get("kind") != "pigvet")
     x, y, walking = char_pos(guest, t)
     dist = WALK_D - math.dist((x, y), HOME.get(guest, (x, y)))
+    for k, ob in enumerate(SNOW):
+        ob.location = (0.3 * math.sin(t * 0.8 + k * 2), 0, -((t * (0.8 + 0.3 * k)) % 9))
+        ob.keyframe_insert("location", frame=f)
     talk = max((ln for ln in LINES if ln["start"] - 0.1 <= t), key=lambda ln: ln["start"], default=None)
     look = 0.0
     if talk is not None:                     # looks at whoever is speaking
@@ -476,3 +490,140 @@ def pet_view(p):
     if CAM == "diorama":
         return (FLIP * 1.1, -2.9 + 0.3 * e, 2.2), (0, -0.5, z - 0.05), 40, 2.0
     return (FLIP * (0.8 - 0.3 * p), -3.2 + 0.3 * p, 1.1), (0, -0.55, z), 38, 2.8
+
+# ---------- one-off event: a Christmas pet market (LOOK["event"] = "xmas") ----------
+RED, GREEN, SNOWC = (214, 40, 48), (34, 128, 74), (214, 224, 240)
+SNOW = []
+
+
+def words(name, text, size, loc, colour, emit=0.0):
+    """Latin letters standing up, facing the camera (-y)."""
+    cu = bpy.data.curves.new(name, "FONT")
+    cu.body, cu.size, cu.extrude = text, size, 0.02
+    cu.align_x, cu.align_y = "CENTER", "CENTER"
+    cu.materials.append(mat(colour, emit))
+    ob = bpy.data.objects.new(name, cu)
+    ob.location, ob.rotation_euler = loc, (math.pi / 2, 0, 0)
+    scene.collection.objects.link(ob)
+
+
+def xtree(name, x, y, s):
+    """A Christmas tree with glowing balls and a star."""
+    box(f"{name}t", (0.4 * s, 0.4 * s, 0.8 * s), (x, y, 0.4 * s), WOOD2)
+    for k in range(5):
+        w, z = (2.6 - k * 0.5) * s, (1.0 + k * 0.62) * s
+        box(f"{name}g{k}", (w, w, 0.62 * s), (x, y, z), (30 + k * 6, 104 + k * 8, 62 + k * 5))
+        box(f"{name}s{k}", (w * 1.02, w * 1.02, 0.07 * s), (x, y, z + 0.3 * s), SNOWC)
+        n = 5 - k
+        for j in range(n):
+            u = ((j + 0.5) / n - 0.5) * w * 0.9
+            c = [(255, 90, 80), (255, 214, 100), (110, 200, 255), (255, 150, 200)][(j + k) % 4]
+            for q, (dx, dy) in enumerate(((u, -w / 2), (u, w / 2), (-w / 2, u), (w / 2, u))):
+                ball(f"{name}b{k}{j}{q}", 0.09 * s, (x + dx, y + dy, z - 0.1 * s), c, emit=3)
+    for a in (0, math.pi / 4):
+        box(f"{name}star{a}", (0.42 * s, 0.1 * s, 0.42 * s), (x, y, 4.05 * s), (255, 220, 90), rot=(0, a, 0), emit=5)
+
+
+def present(name, x, y, s, colour, ribbon):
+    box(f"{name}p", (s, s, s * 0.8), (x, y, s * 0.4), colour)
+    box(f"{name}r1", (s * 0.18, s * 1.03, s * 0.83), (x, y, s * 0.4), ribbon)
+    box(f"{name}r2", (s * 1.03, s * 0.18, s * 0.83), (x, y, s * 0.4), ribbon)
+    for q in (-1, 1):
+        box(f"{name}bow{q}", (s * 0.34, s * 0.12, s * 0.2), (x + q * s * 0.17, y, s * 0.92), ribbon, rot=(0, q * 0.4, 0))
+
+
+def pet_stall(name, x, y, face, k):
+    """A stall with things for pets: bowls, balls, bones, bags."""
+    w = 2.5
+    stall(name, x, y, face, RED if k % 2 else GREEN, w=w, goods=False)
+    for j in range(4):
+        u = (j - 1.5) * 0.58
+        gx, gy = (x + u, y) if face in (1, -1) else (x, y + u)
+        c = rnd.choice([(240, 90, 90), (90, 170, 230), (250, 200, 80), (130, 200, 130), (240, 150, 190)])
+        kind = (j + k) % 4
+        if kind == 0:
+            cyl(f"{name}bw{j}", 0.17, 0.14, (gx, gy, 1.15), c, r2=0.21, segs=16)
+        elif kind == 1:
+            ball(f"{name}bl{j}", 0.16, (gx, gy, 1.24), c)
+        elif kind == 2:
+            for q in (-1, 1):
+                box(f"{name}bk{j}{q}", (0.13, 0.13, 0.2), (gx + q * 0.15, gy, 1.2), (255, 246, 226))
+            box(f"{name}bo{j}", (0.3, 0.1, 0.1), (gx, gy, 1.2), (255, 246, 226))
+        else:
+            box(f"{name}bg{j}", (0.3, 0.22, 0.4), (gx, gy, 1.28), c)
+
+
+def xmas():
+    global FOLK_LANES
+    FOLK_LANES = [4.4, 5.3]
+    box("ground", (300, 300, 0.2), (0, 0, -0.1), (150, 162, 186))
+    box("street", (8.4, 60, 0.03), (0, -6, 0.015), (112, 78, 72))
+    for y in range(-34, 16, 2):
+        box(f"pave{y}", (8.4, 0.06, 0.01), (0, y, 0.035), (134, 98, 90))
+    tx = -2.9 * SIDE
+    xtree("big", tx, 9.6, 1.7)
+    for k, x in enumerate((-8.4, -5.2, -2.0, 1.4, 4.6, 7.8)):
+        if abs(x - tx) > 3.0:
+            pet_stall(f"bk{k}", x, 7.8, -1, k)
+    for s in (-1, 1):
+        for k in range(6):
+            pet_stall(f"sd{s}{k}", s * 5.9, -18.0 + k * 3.4, "x+" if s < 0 else "x-", k + (s > 0))
+        for k, y in enumerate((-9.6, -15.0)):
+            xtree(f"st{s}{k}", s * 3.9, y, 0.6)
+    for k, x in enumerate((-6.4, -3.2, 0.0, 3.2, 6.4)):
+        pet_stall(f"fr{k}", x, -24.0, 1, k)
+
+    def house(x, y, sx, sy, nx, ny):
+        h = rnd.uniform(6, 10)
+        building(x, y, sx, sy, h, nx, ny)
+        box(f"roof{x}{y}", (sx + 0.4, sy + 0.4, 0.4), (x, y, h + 0.1), SNOWC)
+
+    for k in range(6):
+        house(-14 + k * 5.6, 16.0, 5.2, 5, 0, -1)
+        house(-14 + k * 5.6, -31.0, 5.2, 5, 0, 1)
+    for s in (-1, 1):
+        for k in range(8):
+            house(s * 11.5, -31 + k * 5.8, 5, 5.4, -s, 0)
+    for yy in (-12.0, -5.5, 4.0):
+        lights(yy, lanterns=False)
+    for s in (-1, 1):                    # the big sign over the street
+        cyl(f"arch{s}", 0.12, 5.6, (s * 3.3, 6.5, 2.8), (240, 240, 240), segs=12)
+        for k in range(6):
+            cyl(f"archr{s}{k}", 0.125, 0.4, (s * 3.3, 6.5, 0.5 + k * 0.9), RED, segs=12)
+    box("archb", (6.9, 0.2, 1.7), (0, 6.5, 5.3), RED)
+    box("archg", (7.1, 0.16, 1.9), (0, 6.54, 5.3), (255, 220, 120), emit=1.0)
+    words("archt1", "CHRISTMAS", 0.78, (0, 6.37, 5.66), (255, 255, 255), 1.6)
+    words("archt2", "PET MARKET", 0.72, (0, 6.37, 4.92), (255, 226, 130), 1.6)
+    for k, (x, y, s, c, r) in enumerate(((-2.7, 2.7, 0.6, RED, (255, 226, 130)), (-3.4, 3.0, 0.8, GREEN, (255, 255, 255)),
+                                         (-3.0, 2.1, 0.42, (90, 160, 230), (255, 255, 255)), (3.3, 2.9, 0.7, (250, 200, 90), RED),
+                                         (3.9, 2.3, 0.5, RED, (255, 255, 255)))):
+        present(f"gift{k}", x * SIDE, y, s, c, r)
+    still_pet("mk1", "dog", (3.5, -1.8, 0), -0.9, 1)
+    still_pet("mk2", "cat", (-3.7, -2.6, 0), 0.9, 0)
+    still_pet("mk3", "dog", (3.4, -7.4, 0), 2.4, 2)
+    for k in range(2):                   # falling snow (not in front of the faces)
+        flakes = []
+        for _ in range(110):
+            y = rnd.uniform(2.8, 13) if rnd.random() < 0.6 else rnd.uniform(-20, -11)
+            x, z, s = rnd.uniform(-9, 9), rnd.uniform(0, 9), rnd.uniform(0.04, 0.08)
+            flakes += [((x, y, z), (s, s, s)), ((x, y, z + 9), (s, s, s))]
+        SNOW.append(cubes(f"snow{k}", flakes, (250, 252, 255), emit=1.2))
+
+
+def santa_hat(name, head, z, w):
+    """A red hat with a white edge and a pompom; w = how wide the head is."""
+    box(f"{name}hb", (w * 1.1, w * 1.06, w * 0.2), (0, 0.02, z), (252, 252, 252), head)
+    box(f"{name}h1", (w * 0.96, w * 0.92, w * 0.26), (0, 0.02, z + w * 0.2), RED, head)
+    box(f"{name}h2", (w * 0.66, w * 0.64, w * 0.24), (w * 0.1, 0.02, z + w * 0.4), RED, head, rot=(0, 0.25, 0))
+    box(f"{name}h3", (w * 0.4, w * 0.36, w * 0.2), (w * 0.32, 0.02, z + w * 0.5), RED, head, rot=(0, 0.7, 0))
+    ball(f"{name}hp", w * 0.15, (w * 0.54, 0.02, z + w * 0.42), (255, 255, 255), head)
+
+
+def dress_up():
+    """Santa hats for everybody."""
+    for key, c in CAST.items():
+        vet = c.get("kind") == "pigvet"
+        santa_hat(key, PARTS[key]["head"], 0.8 if vet else 0.84, 0.8)
+    for k, P in enumerate(PETS_ON_SET):
+        if PET["kind"] in ("dog", "cat"):
+            santa_hat(f"pet{k}", P["head"], 0.4 if PET["kind"] == "dog" else 0.34, 0.34)

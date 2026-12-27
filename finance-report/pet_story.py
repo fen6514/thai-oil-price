@@ -12,6 +12,8 @@ Steps (run by .github/workflows/pet-clip.yml):
   python finance-report/pet_story.py advance    # remember the fact and the look
   python finance-report/pet_story.py --send     # send the video to LINE_USER_ID (Fen only)
 Environment PET_LOOK=<number> tries a certain look (used by the looks test).
+Environment PET_EVENT=<name> films a one-off invitation from data/pet_events.json instead of a pet fact
+(it is not saved in the history, so the normal topics just carry on).
 """
 
 import json
@@ -36,7 +38,8 @@ fs.CARD_STYLES[:] = [   # fill, border, text, border width, corner
     ((18, 62, 70, 225), (120, 230, 215, 255), (236, 255, 250), 7, 44),
     ((255, 253, 244, 245), (60, 170, 170, 255), (40, 70, 76), 10, 14),
     ((245, 140, 60, 238), (255, 255, 255, 255), (255, 255, 255), 8, 70),
-    ((88, 72, 150, 238), (255, 214, 120, 255), (255, 250, 236), 14, 30)]
+    ((88, 72, 150, 238), (255, 214, 120, 255), (255, 250, 236), 14, 30),
+    ((196, 36, 48, 240), (255, 222, 130, 255), (255, 255, 255), 12, 44)]    # the last one is only for events
 
 DOCTOR = {"name": "หมอหมู", "label": [120, 235, 220], "voice": "th-TH-PremwadeeNeural", "pitch": 1.15,
           "edge_pitch": 1.1, "kind": "pigvet"}
@@ -189,7 +192,24 @@ def to_story(data, n):
             "lines": lines, "ending": {"shot": "end", "tags": ["hearts"], "hold": 2.8}}
 
 
+def event_story(name):
+    """A one-off clip (a pet event), written out line by line in data/pet_events.json."""
+    ev = json.loads((HERE / "data" / "pet_events.json").read_text(encoding="utf-8"))[name]
+    look = {"n": 0, "channel": "pets", **ev["look"]}
+    use_look(look)
+    side = look["side"]
+    cast = {"kid": {**GUESTS[ev["guest"]], "hat": "none", "x": -0.85 * side}, "chef": {**DOCTOR, "x": 0.85 * side}}
+    return {"title": ev["title"], "caption": ev["caption"], "seed": zlib.crc32(name.encode()) % 1000, "cast": cast, "look": look,
+            "lines": ev["lines"], "ending": {"shot": "end", "tags": ["hearts"], "hold": 2.8}}
+
+
 def voice():
+    event = os.environ.get("PET_EVENT", "").strip()
+    if event:
+        story = event_story(event)
+        print(f"pet event: {story['title']}")
+        sc.pick_story = lambda: (0, story)
+        return sc.voice()
     n = next_number()
     if os.environ.get("PET_LOOK", "").strip():     # looks test: a different fact for each look
         facts = json.loads(fc.FACTS.read_text(encoding="utf-8"))
@@ -211,6 +231,9 @@ if __name__ == "__main__":
         use_look(fs.timeline().get("look", {}))
         sc.video()
     elif "advance" in sys.argv:
-        fs.advance()
+        if fs.timeline().get("look", {}).get("event"):
+            print("a one-off event clip - the normal topics are not touched")
+        else:
+            fs.advance()
     else:
         sys.exit("use: pet_story.py voice | video | advance | --send")

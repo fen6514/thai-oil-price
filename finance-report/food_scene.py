@@ -596,7 +596,7 @@ def mountain():
     lights(3.8, half=5.6, top=4.4, lanterns=False)
 
 
-globals()[PLACE]()       # builds the place (a function with the same name)
+globals()["xmas" if PETS and LOOK.get("event") else PLACE]()       # builds the place (a function with the same name)
 
 # ---------- หมูเชฟ's own stall and what is cooking on it ----------
 SX = 0.9 * SIDE
@@ -854,6 +854,8 @@ else:
         box(f"dishbit{k}", (0.07, 0.07, 0.05), (0.13 * math.cos(k * 1.05), 0.13 * math.sin(k * 1.05), 0.18),
             bits_c if k % 2 else (230, 60, 50), dish)
 PETS_ON_SET = make_pets() if PETS else ()
+if PETS and LOOK.get("event"):
+    dress_up()
 if HEALTH:
     make_gear()
 DISH_STEAM = [box(f"dsteam{k}", (0.07, 0.07, 0.07), (0, 0, 0.2), (245, 245, 250), dish, emit=0.6) for k in range(4)]
