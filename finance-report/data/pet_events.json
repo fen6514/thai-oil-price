@@ -1,0 +1,28 @@
+{
+ "xmas-pet-market": {
+  "title": "ชวนเที่ยว Christmas Pet Market",
+  "guest": 0,
+  "look": {"place": "market", "event": "xmas", "format": "visit", "camera": "orbit", "station": "feed", "card": 4, "music": 4,
+           "title_fill": 1, "side": 1, "flip": 1, "enter": "front", "pet": {"kind": "dog", "coat": 0},
+           "dish": {"kind": "bag", "food": [170, 110, 60], "bits": [230, 90, 80]}},
+  "lines": [
+   {"who": "kid", "text": "หมอหมูครับ! ใส่หมวกซานต้าด้วย วันนี้มีงานอะไรเหรอครับ", "shot": "follow_kid", "tags": ["walkin", "call"]},
+   {"who": "chef", "text": "วันนี้มีงาน คริสต์มาส เพ็ท มาร์เก็ต ที่เซ็นทรัล อีสต์วิลล์ค่ะ! ตลาดคริสต์มาสของคนรักสัตว์เลี้ยง", "shot": "two", "tags": ["wave", "smile"],
+    "card": {"emoji": "🎄", "headline": "Christmas Pet Market เซ็นทรัล อีสต์วิลล์", "no": 1}},
+   {"who": "kid", "text": "ว้าว! งานอยู่ตรงไหนของห้างครับ", "shot": "close_kid", "tags": ["smile"]},
+   {"who": "chef", "text": "อยู่ที่ซอยหมาใหญ่ ชั้นหนึ่งค่ะ งานมีถึงวันที่ยี่สิบเจ็ดธันวา วันนี้วันสุดท้ายแล้วนะคะ!", "shot": "close_chef", "tags": ["tocam"],
+    "card": {"emoji": "📍", "headline": "Soi Mha Yai ชั้น 1 ถึง 27 ธ.ค. นี้", "no": 2}},
+   {"who": "kid", "text": "วันสุดท้ายแล้วเหรอ! ในงานมีอะไรบ้างครับ", "shot": "two", "tags": []},
+   {"who": "chef", "text": "มีสินค้าสำหรับน้อง ๆ หลากหลายสไตล์ แล้วก็ไอเทมน่ารัก ๆ ให้เลือกช้อป เป็นของขวัญให้เพื่อนซี้สี่ขาค่ะ", "shot": "pet", "tags": ["smile"],
+    "card": {"emoji": "🛍️", "headline": "ของน่ารักสำหรับเพื่อนซี้สี่ขา", "no": 3}},
+   {"who": "kid", "text": "อยากพาน้องหมาไปด้วยเลย ต้องเตรียมอะไรบ้างครับ", "shot": "close_kid", "tags": []},
+   {"who": "chef", "text": "เตรียมสายจูงหรือกระเป๋า น้ำดื่ม แล้วก็ถุงเก็บอึค่ะ อย่าลืมเช็กกฎพาสัตว์เลี้ยงเข้าห้างก่อนไปนะคะ", "shot": "cook", "tags": ["cook"],
+    "card": {"emoji": "🐾", "headline": "พกสายจูง น้ำ และถุงเก็บอึ", "no": 4}},
+   {"who": "chef", "text": "วันนี้วันสุดท้ายแล้ว ไปช้อปของขวัญให้น้อง ๆ ที่เซ็นทรัล อีสต์วิลล์กันค่ะ!", "shot": "serve", "tags": ["serve", "smile"],
+    "card": {"emoji": "🎁", "headline": "27 ธ.ค. วันสุดท้าย!", "no": 5}},
+   {"who": "kid", "text": "ไปกันเลย! เมอร์รี่คริสต์มาสครับ!", "shot": "pet", "tags": ["smile", "happy", "call"], "hold": 0.3},
+   {"who": "chef", "text": "ใครอยากไป แท็กเพื่อนมาด้วยกันเลยนะคะ แล้วอย่าลืมกดติดตามหมอหมูค่ะ", "shot": "two", "tags": ["bye", "smile"]}
+  ],
+  "caption": "🎄🐶 วันนี้วันสุดท้าย! ชวนคนรักสัตว์ไปเดิน CHRISTMAS PET MARKET\n📍 Soi Mha Yai ชั้น 1 เซ็นทรัล อีสต์วิลล์\n🗓️ 25-27 ธ.ค. 2569\nพาน้องไปด้วย อย่าลืมเช็กกฎพาสัตว์เลี้ยงเข้าห้างก่อนนะคะ (ข้อมูลงานจากเว็บไซต์ Central Eastville)\n#ChristmasPetMarket #CentralEastville #เซ็นทรัลอีสต์วิลล์ #ตลาดสัตว์เลี้ยง #หมอหมู #สัตว์เลี้ยง #การ์ตูน"
+ }
+}
