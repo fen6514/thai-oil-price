@@ -20,5 +20,12 @@
   "n": 2,
   "place": "living",
   "format": "list"
+ },
+ {
+  "date": "2026-12-30",
+  "title": "จมูกหมาดมเก่งแค่ไหน",
+  "n": 3,
+  "place": "beach",
+  "format": "friend"
  }
 ]
