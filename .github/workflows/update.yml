@@ -2,14 +2,19 @@ name: Update oil prices
 
 on:
   schedule:
-    - cron: "17 23 * * *"
-    - cron: "17 11 * * *"
+    - cron: "17 23 * * *"   # morning round 06:17 Bangkok time (prices)
+    - cron: "17 5 * * *"    # evening round 12:17 Bangkok time (oil news) - early, because GitHub starts it about 6 hours late
   workflow_dispatch:
     inputs:
       preview:
-        description: "Preview the evening LINE report only (don't send)"
+        description: "Preview the LINE report only (don't send)"
         type: boolean
         default: false
+      round:
+        description: "Which round: evening = oil news, morning = prices"
+        type: choice
+        options: [evening, morning]
+        default: evening
 
 permissions:
   contents: write
@@ -24,6 +29,8 @@ jobs:
     env:
       LINE_TOKEN: ${{ secrets.LINE_TOKEN }}
       SITE_URL: ${{ secrets.SITE_URL }}
+      # which timer started this run (not the clock: a late evening run can start after midnight)
+      ROUND: ${{ inputs.round || (github.event.schedule == '17 5 * * *' && 'evening') || 'morning' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,4 +48,4 @@ jobs:
           git push
       - name: Send LINE report
         if: env.LINE_TOKEN != ''
-        run: python thai-oil-price/scripts/send_line.py ${{ inputs.preview && '--dry-run --evening' || '' }}
+        run: python thai-oil-price/scripts/send_line.py ${{ inputs.preview && '--dry-run' || '' }}
