@@ -8,8 +8,10 @@ Reads data/latest.json, data/tomorrow.json and data/signal.json
 Needs the environment variable LINE_TOKEN (a GitHub secret - never put
 the token in this file). Optional SITE_URL adds a link to the website.
 
-Morning run (before 12:00 Bangkok): PTT + Bangchak prices and the trend outlook.
+Morning run: PTT + Bangchak prices and the trend outlook.
 Evening run: oil news only (5 stories).
+The workflow says which round it is (environment variable ROUND = morning / evening), because GitHub
+can start a timer many hours late. Without ROUND the clock decides (before 12:00 Bangkok = morning).
 
 Test without sending:  python scripts/send_line.py --dry-run   (add --evening for the news)
 """
@@ -54,12 +56,21 @@ def thai_date(iso, weekday=False):
     return f"วัน{TH_DAYS[d.weekday()]}ที่ {text}" if weekday else text
 
 
+def is_evening():
+    if "--evening" in sys.argv:
+        return True
+    chosen = os.environ.get("ROUND", "").strip().lower()
+    if chosen in ("morning", "evening"):
+        return chosen == "evening"
+    return datetime.now(BKK).hour >= 12
+
+
 def build_message():
     latest = load("latest.json")
     if not latest:
         sys.exit("latest.json not found - run fetch_prices.py first")
     today = latest["date"]
-    morning = datetime.now(BKK).hour < 12
+    morning = not is_evening()
     title = "⛽ ราคาน้ำมันวันนี้ (รอบเช้า)" if morning else "⛽ ราคาน้ำมันวันนี้ (รอบเย็น)"
     lines = [title, thai_date(today, weekday=True)]
     found = False
@@ -229,7 +240,7 @@ def broadcast(texts, token):
 
 
 def main():
-    evening = datetime.now(BKK).hour >= 12 or "--evening" in sys.argv
+    evening = is_evening()
     if evening:  # evening report = oil news only (prices are sent in the morning)
         try:
             news = news_message()
