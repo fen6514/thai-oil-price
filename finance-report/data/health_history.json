@@ -19,5 +19,12 @@
   "n": 2,
   "place": "studio",
   "format": "list"
+ },
+ {
+  "date": "2027-01-01",
+  "title": "ลดพุงเฉพาะจุดได้ไหม",
+  "n": 3,
+  "place": "beach",
+  "format": "friend"
  }
 ]
