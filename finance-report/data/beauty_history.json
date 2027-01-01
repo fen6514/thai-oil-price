@@ -12,5 +12,12 @@
   "n": 1,
   "place": "shopstreet",
   "format": "quiz"
+ },
+ {
+  "date": "2027-01-01",
+  "title": "ล้างหน้าวันละกี่ครั้งถึงพอดี",
+  "n": 2,
+  "place": "salon",
+  "format": "list"
  }
 ]
